@@ -5,7 +5,7 @@ const { normalizeStatusData } = statusHelpers;
 /**
  * Your classic Sonoff
  * @typedef {Object} Sonoff
- * @method getStatus
+ * @method streamAllStatus
  * @property {int} timeout Current state of the Sonoff
  */
 
@@ -20,28 +20,88 @@ class Sonoff {
   }
 
   /**
-   * getStatus
+   * streamAllStatus
    *
-   * @param {string} ip
-   * @param {int} id
-   * @param {callback} callback
-   */
-  getStatus(ip, id, callback) {
-    var cmnd = "Status 0";
-
-    this._doAjax(ip, id, cmnd, callback);
-  }
-
-  /**
-   * getAllStatus
+   * NDJSON streaming variant of getAllStatus: onResult(id, data) fires for
+   * every device as soon as the server has its status instead of waiting
+   * for the whole batch. The returned promise always resolves; devices
+   * that never produced a result are left to the caller to handle.
    *
-   * @param {int} timeout
-   * @param {callback} callback
+   * @param {int} timeout seconds before the request is aborted
+   * @param {callback} onResult called with (deviceId, data) per device
+   * @param {array} ids optional device ids to restrict the sweep
    */
-  getAllStatus(timeout, callback, ids, always) {
-    var cmnd = "Status 0";
+  streamAllStatus(timeout, onResult, ids) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout * 1000);
 
-    this._doAjaxAll(timeout, cmnd, callback, ids, always);
+    const body = new URLSearchParams({
+      doAjaxAll: "1",
+      csrf_token: this.options.csrf_token,
+      cmnd: encodeURIComponent("Status 0"),
+      stream: "1",
+    });
+    if (ids && ids.length > 0) {
+      body.set("ids", ids.join(","));
+    }
+
+    const dispatch = (line) => {
+      const trimmed = line.trim();
+      if (trimmed === "") {
+        return;
+      }
+      let message;
+      try {
+        message = JSON.parse(trimmed);
+      } catch (e) {
+        console.warn("[Sonoff][streamAllStatus] skipping unparseable line");
+        return;
+      }
+      if (message && message.id !== undefined) {
+        try {
+          onResult(message.id, message.data);
+        } catch (e) {
+          console.error("[Sonoff][streamAllStatus] result handler failed", e);
+        }
+      }
+    };
+
+    return fetch(`${this.options.base_url}actions`, {
+      method: "POST",
+      body: body,
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok || !response.body) {
+          return;
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        const pump = () =>
+          reader.read().then(({ done, value }) => {
+            buffer += decoder.decode(value, { stream: !done });
+            let newlineIndex;
+            while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+              dispatch(buffer.slice(0, newlineIndex));
+              buffer = buffer.slice(newlineIndex + 1);
+            }
+            if (done) {
+              dispatch(buffer);
+              return;
+            }
+            return pump();
+          });
+
+        return pump();
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          console.warn("[Sonoff][streamAllStatus] request failed", error);
+        }
+      })
+      .finally(() => clearTimeout(timer));
   }
 
   updateConfig(device_id, cmnd, newvalue, callback) {
@@ -127,48 +187,6 @@ class Sonoff {
       },
       error: function (data, xmlhttprequest, textstatus, message) {
         callback(data);
-      },
-    });
-  }
-
-  /**
-   * _doAjaxAll
-   * @param {int} timeout
-   * @param {string} cmnd
-   * @param {callback} callback
-   * @private
-   */
-  _doAjaxAll(timeout, cmnd, callback, ids, always) {
-    var timeout = timeout || this.options.timeout;
-    var data = {
-      doAjaxAll: 1,
-      csrf_token: this.options.csrf_token,
-      cmnd: encodeURIComponent(cmnd),
-    };
-    if (ids && ids.length > 0) {
-      data.ids = ids.join(",");
-    }
-    $.ajax({
-      dataType: "json",
-      url: `${this.options.base_url}actions`,
-      timeout: timeout * 1000,
-      cache: false,
-      type: "post",
-      data: data,
-      success: function (response) {
-        console.log("[Sonoff][doAjaxAll] Got response from: " + cmnd);
-        if (response.WARNING) {
-          alert(response.WARNING);
-        }
-        callback(response);
-      },
-      error: function (data, xmlhttprequest, textstatus, message) {
-        callback(data);
-      },
-      always: function () {
-        if (typeof always === "function") {
-          always();
-        }
       },
     });
   }

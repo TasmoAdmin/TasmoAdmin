@@ -56,67 +56,93 @@ function updateStatus() {
   const timeout = Math.min(boxes.length * 15, 170);
 
   console.log(
-    `[Start][updateStatus] fetching ${deviceIds.length} devices in one request`,
+    `[Start][updateStatus] streaming status for ${deviceIds.length} devices`,
   );
 
-  sonoff.getAllStatus(
-    timeout,
-    function (result) {
-      try {
-        boxes.forEach(function (box) {
-          const $box = $(box);
-          const device_id = String($box.data("device_id"));
-          const device_relais = $box.data("device_relais");
-          const data = result && result[device_id] ? result[device_id] : null;
+  const pending = new Map();
+  boxes.forEach(function (box) {
+    const deviceId = String($(box).data("device_id"));
+    if (!pending.has(deviceId)) {
+      pending.set(deviceId, []);
+    }
+    pending.get(deviceId).push(box);
+  });
 
-          if (
-            data &&
-            !data.ERROR &&
-            !data.WARNING &&
-            data !== "" &&
-            data !== undefined &&
-            data.statusText === undefined
-          ) {
-            let img = $box.find("img");
-            let src =
-              config.resource_url +
-              "img/device_icons/" +
-              img.data("icon") +
-              "_%pw.png?v=160";
-
-            let device_status = sonoff.parseDeviceStatus(data, device_relais);
-
-            $box.data("device_state", device_status.toLowerCase());
-            src = src.replace("%pw", device_status.toLowerCase());
-            img.attr("src", src).parent().removeClass("animated");
-
-            if (device_status === "NONE") {
-              $box.data("device_group", "sensor");
-            }
-
-            updateBox($box, data, device_status);
-            $box.removeClass("error").find(".animated").removeClass("animated");
-          } else {
-            console.log("ERROR => " + JSON.stringify(data));
-            $box.addClass("error").find(".animated").removeClass("animated");
-            let img = $box.find("img");
-            let src =
-              config.resource_url +
-              "img/device_icons/" +
-              img.data("icon") +
-              "_error.png?v=160";
-            img.attr("src", src);
-          }
+  sonoff
+    .streamAllStatus(
+      timeout,
+      function (id, data) {
+        const deviceId = String(id);
+        const deviceBoxes = pending.get(deviceId);
+        if (!deviceBoxes) {
+          return;
+        }
+        pending.delete(deviceId);
+        deviceBoxes.forEach(function (box) {
+          renderBoxStatus($(box), data);
         });
-      } finally {
-        statusRefreshing = false;
-      }
-    },
-    deviceIds,
-    function () {
+      },
+      deviceIds,
+    )
+    .then(function () {
+      // Devices that never produced a result (aborted stream, missing id)
+      // get the same error state the old batch response produced.
+      pending.forEach(function (deviceBoxes) {
+        deviceBoxes.forEach(function (box) {
+          showBoxError($(box));
+        });
+      });
+      pending.clear();
+    })
+    .finally(function () {
       statusRefreshing = false;
-    },
-  );
+    });
+}
+
+function renderBoxStatus($box, data) {
+  if (
+    data &&
+    !data.ERROR &&
+    !data.WARNING &&
+    data !== "" &&
+    data !== undefined &&
+    data.statusText === undefined
+  ) {
+    const device_relais = $box.data("device_relais");
+    const img = $box.find("img");
+    let src =
+      config.resource_url +
+      "img/device_icons/" +
+      img.data("icon") +
+      "_%pw.png?v=160";
+
+    const device_status = sonoff.parseDeviceStatus(data, device_relais);
+
+    $box.data("device_state", device_status.toLowerCase());
+    src = src.replace("%pw", device_status.toLowerCase());
+    img.attr("src", src).parent().removeClass("animated");
+
+    if (device_status === "NONE") {
+      $box.data("device_group", "sensor");
+    }
+
+    updateBox($box, data, device_status);
+    $box.removeClass("error").find(".animated").removeClass("animated");
+  } else {
+    console.log("ERROR => " + JSON.stringify(data));
+    showBoxError($box);
+  }
+}
+
+function showBoxError($box) {
+  $box.addClass("error").find(".animated").removeClass("animated");
+  const img = $box.find("img");
+  const src =
+    config.resource_url +
+    "img/device_icons/" +
+    img.data("icon") +
+    "_error.png?v=160";
+  img.attr("src", src);
 }
 
 function deviceTools() {

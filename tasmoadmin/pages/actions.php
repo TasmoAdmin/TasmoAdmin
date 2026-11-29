@@ -34,6 +34,26 @@ if (isset($_POST['doAjax'])) {
 if (isset($_POST['doAjaxAll'])) {
     session_write_close(); // stop blocking other ajax batch
     $ids = isset($_POST['ids']) ? array_map('intval', explode(',', (string) $_POST['ids'])) : [];
+
+    if (isset($_POST['stream'])) {
+        header('Content-Type: application/x-ndjson; charset=utf-8');
+        header('Cache-Control: no-cache');
+        header('X-Accel-Buffering: no');
+
+        // render_raw wraps the page in ob_start(); drop all buffers so each
+        // pool result reaches the client as soon as it completes.
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $Sonoff->doAjaxAll($ids, static function (int $id, $data): void {
+            echo json_encode(['id' => $id, 'data' => $data], JSON_INVALID_UTF8_SUBSTITUTE), "\n";
+            flush();
+        });
+
+        exit;
+    }
+
     $data = $Sonoff->doAjaxAll($ids);
 
     header('Content-Type: application/json');
