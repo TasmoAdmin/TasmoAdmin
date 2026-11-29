@@ -6,7 +6,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Pool;
 use GuzzleHttp\Psr7\Request;
-use GuzzleHttp\Psr7\Response;
+use Psr\Http\Message\ResponseInterface;
 use TasmoAdmin\Tasmota\ResponseParser;
 
 class Sonoff
@@ -350,7 +350,7 @@ class Sonoff
         $results = [];
         $pool = new Pool($this->client, $requests($urlData), [
             'concurrency' => $this->config->getRequestConcurrency(),
-            'fulfilled' => function (Response $response, $index) use (&$results, $urlData, $onResult) {
+            'fulfilled' => function (ResponseInterface $response, $index) use (&$results, $urlData, $onResult) {
                 if (connection_aborted()) {
                     return;
                 }
@@ -427,7 +427,7 @@ class Sonoff
         $results = [];
         $pool = new Pool($this->client, $requests($urls), [
             'concurrency' => $this->config->getRequestConcurrency(),
-            'fulfilled' => function (Response $response, $index) use (&$results) {
+            'fulfilled' => function (ResponseInterface $response, $index) use (&$results) {
                 $results[] = $this->responseParser->processResult($response->getBody()->getContents());
             },
         ]);
