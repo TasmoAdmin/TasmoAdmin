@@ -7,7 +7,6 @@ import {
   getDistance,
   getEnergyPower,
   getRefreshTime,
-  chunkArray,
   onI18nReady,
 } from "./app";
 import toggleConfirmation from "./toggle_confirmation";
@@ -36,86 +35,48 @@ onI18nReady(function () {
   }
 });
 
+let statusRefreshing = false;
+
 function updateStatus() {
-  const batchSize = config.request_concurrency;
+  if (statusRefreshing) {
+    console.log("[Start][updateStatus] already running, skip");
+    return;
+  }
+
   const boxes = $("#content .box_device:not(#all_off)").toArray();
-  const batches = chunkArray(boxes, batchSize);
+  const deviceIds = [
+    ...new Set(boxes.map((box) => String($(box).data("device_id")))),
+  ];
+
+  if (deviceIds.length === 0) {
+    return;
+  }
+
+  statusRefreshing = true;
+  const timeout = Math.min(boxes.length * 15, 170);
 
   console.log(
-    `[Devices][updateStatus] Processing ${boxes.length} in ${batches.length} batches with batch size of ${batchSize}`,
+    `[Start][updateStatus] fetching ${deviceIds.length} devices in one request`,
   );
 
-  processBatchesSequentially(batches);
-}
+  sonoff.getAllStatus(
+    timeout,
+    function (result) {
+      try {
+        boxes.forEach(function (box) {
+          const $box = $(box);
+          const device_id = String($box.data("device_id"));
+          const device_relais = $box.data("device_relais");
+          const data = result && result[device_id] ? result[device_id] : null;
 
-function processBatchesSequentially(batches) {
-  const processBatch = (batch) => {
-    const promises = batch.map((box) => processBox($(box)));
-    return Promise.all(promises); // Wait for all AJAX calls in the batch to complete
-  };
-
-  let promiseChain = Promise.resolve(); // Start with an empty promise
-  batches.forEach((batch) => {
-    promiseChain = promiseChain.then(() => processBatch(batch));
-  });
-
-  promiseChain.catch((error) => {
-    console.error("Error processing batches:", error);
-  });
-}
-
-function processBox($box) {
-  return new Promise((resolve) => {
-    let device_ip = $box.data("device_ip");
-    let device_id = $box.data("device_id");
-    let device_relais = $box.data("device_relais");
-    let device_group = $box.data("device_group");
-
-    if (!$box.hasClass("updating")) {
-      console.log("[Start][updateStatus]get status from " + device_ip);
-
-      if (device_group === "multi" && device_relais > 1) {
-        console.log("[Start][updateStatus]skip multi " + device_ip);
-        resolve(); // Skip this box
-        return;
-      }
-
-      $box.addClass("updating");
-
-      sonoff.getStatus(device_ip, device_id, function (data) {
-        if (
-          data &&
-          !data.ERROR &&
-          !data.WARNING &&
-          data !== "" &&
-          data !== undefined &&
-          data.statusText === undefined
-        ) {
-          if (device_group === "multi") {
-            $(
-              '#content .box_device[data-device_group="multi"][data-device_ip="' +
-                device_ip +
-                '"]',
-            ).each(function (key, groupbox) {
-              let img = $(groupbox).find("img");
-              let src =
-                config.resource_url +
-                "img/device_icons/" +
-                img.data("icon") +
-                "_%pw.png?v=160";
-
-              let device_relais = $(groupbox).data("device_relais");
-              let device_status = sonoff.parseDeviceStatus(data, device_relais);
-              src = src.replace("%pw", device_status.toLowerCase());
-              img.attr("src", src).parent().removeClass("animated");
-              updateBox($(groupbox), data, device_status);
-              $(groupbox)
-                .removeClass("error")
-                .find(".animated")
-                .removeClass("animated");
-              $(groupbox).removeClass("updating");
-            });
-          } else {
+          if (
+            data &&
+            !data.ERROR &&
+            !data.WARNING &&
+            data !== "" &&
+            data !== undefined &&
+            data.statusText === undefined
+          ) {
             let img = $box.find("img");
             let src =
               config.resource_url +
@@ -123,46 +84,21 @@ function processBox($box) {
               img.data("icon") +
               "_%pw.png?v=160";
 
-            let device_status = sonoff.parseDeviceStatus(data, 1);
+            let device_status = sonoff.parseDeviceStatus(data, device_relais);
 
-            if (device_status !== undefined) {
-              $box.data("device_state", device_status.toLowerCase());
-              src = src.replace("%pw", device_status.toLowerCase());
-              img.attr("src", src).parent().removeClass("animated");
+            $box.data("device_state", device_status.toLowerCase());
+            src = src.replace("%pw", device_status.toLowerCase());
+            img.attr("src", src).parent().removeClass("animated");
 
-              if (device_status === "NONE") {
-                $box.data("device_group", "sensor");
-              }
+            if (device_status === "NONE") {
+              $box.data("device_group", "sensor");
             }
+
             updateBox($box, data, device_status);
             $box.removeClass("error").find(".animated").removeClass("animated");
-            $box.removeClass("updating");
-          }
-        } else {
-          console.log("ERROR => " + JSON.stringify(data));
-
-          if (device_group === "multi") {
-            $(
-              '#content .box_device[data-device_group="multi"][data-device_ip="' +
-                device_ip +
-                '"]',
-            ).each(function (key, groupbox) {
-              $(groupbox)
-                .addClass("error")
-                .find(".animated")
-                .removeClass("animated");
-              $(groupbox).removeClass("updating");
-              let img = $(groupbox).find("img");
-              let src =
-                config.resource_url +
-                "img/device_icons/" +
-                img.data("icon") +
-                "_error.png?v=160";
-              img.attr("src", src);
-            });
           } else {
+            console.log("ERROR => " + JSON.stringify(data));
             $box.addClass("error").find(".animated").removeClass("animated");
-            $box.removeClass("updating");
             let img = $box.find("img");
             let src =
               config.resource_url +
@@ -171,14 +107,16 @@ function processBox($box) {
               "_error.png?v=160";
             img.attr("src", src);
           }
-        }
-        resolve(); // Mark this box as processed
-      });
-    } else {
-      console.log("[Start][updateStatus]skip get status from " + device_ip);
-      resolve(); // Already updating, skip
-    }
-  });
+        });
+      } finally {
+        statusRefreshing = false;
+      }
+    },
+    deviceIds,
+    function () {
+      statusRefreshing = false;
+    },
+  );
 }
 
 function deviceTools() {

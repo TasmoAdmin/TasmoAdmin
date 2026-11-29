@@ -572,6 +572,48 @@ class SonoffTest extends TestCase
         self::assertSame([], $sonoff->doAjaxAll());
     }
 
+    public function testDoAjaxAllFiltersDevicesByIds(): void
+    {
+        $repository = $this->createMock(DeviceRepository::class);
+        $repository->expects(self::once())
+            ->method('getDevices')
+            ->willReturn([
+                new Device(1, ['socket-1'], '192.168.1.1', 'user', 'pass', 'img', 1, false, false, false, []),
+                new Device(2, ['socket-2'], '192.168.1.2', 'user', 'pass', 'img', 2, false, false, false, []),
+            ])
+        ;
+
+        $sonoff = new Sonoff($repository, $this->getClient([
+            new Response(200, [], '{"Status":{"DeviceName":"socket-2"}}'),
+        ]), $this->getTestConfig());
+
+        $result = $sonoff->doAjaxAll([2]);
+
+        self::assertSame([2], array_keys($result));
+        self::assertSame('socket-2', $result[2]->Status->DeviceName);
+    }
+
+    public function testDoAjaxAllReturnsErrorObjectForRejectedRequests(): void
+    {
+        $repository = $this->createMock(DeviceRepository::class);
+        $repository->expects(self::once())
+            ->method('getDevices')
+            ->willReturn([
+                new Device(1, ['socket-1'], '192.168.1.1', 'user', 'pass', 'img', 1, false, false, false, []),
+            ])
+        ;
+
+        $request = new Request('GET', 'http://192.168.1.1/cm?cmnd=status+0');
+        $sonoff = new Sonoff($repository, $this->getClient([
+            new RequestException('connection timed out', $request),
+        ]), $this->getTestConfig());
+
+        $result = $sonoff->doAjaxAll();
+
+        self::assertArrayHasKey(1, $result);
+        self::assertSame('connection timed out', $result[1]->ERROR);
+    }
+
     public function testGetFullTopicRetriesAfterWarningAndReturnsSecondAttempt(): void
     {
         $device = DeviceFactory::fromArray([1, 'socket-1', '192.168.1.8']);

@@ -316,11 +316,17 @@ class Sonoff
         return $this->deviceRepository->getDeviceById($id);
     }
 
-    public function doAjaxAll(): array
+    public function doAjaxAll(array $ids = []): array
     {
         ini_set('max_execution_time', Constants::EXTENDED_MAX_EXECUTION_TIME);
 
         $devices = $this->getDevices();
+        if ([] !== $ids) {
+            $devices = array_values(array_filter(
+                $devices,
+                static fn (Device $device): bool => in_array($device->id, $ids)
+            ));
+        }
 
         $urlData = [];
         foreach ($devices as $device) {
@@ -333,6 +339,10 @@ class Sonoff
 
         $requests = function ($urls) {
             foreach ($urls as $url) {
+                if (connection_aborted()) {
+                    return;
+                }
+
                 yield new Request('GET', $url['url']);
             }
         };
@@ -341,7 +351,18 @@ class Sonoff
         $pool = new Pool($this->client, $requests($urlData), [
             'concurrency' => $this->config->getRequestConcurrency(),
             'fulfilled' => function (Response $response, $index) use (&$results, $urlData) {
+                if (connection_aborted()) {
+                    return;
+                }
                 $results[$urlData[$index]['id']] = $this->responseParser->processResult($response->getBody()->getContents());
+            },
+            'rejected' => function ($reason, $index) use (&$results, $urlData) {
+                if (connection_aborted()) {
+                    return;
+                }
+                $results[$urlData[$index]['id']] = (object) [
+                    'ERROR' => $reason instanceof \Throwable ? $reason->getMessage() : (string) $reason,
+                ];
             },
         ]);
 
