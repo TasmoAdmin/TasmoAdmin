@@ -970,6 +970,11 @@ body {
   color: $color_pizazz_approx;
 }
 
+.update-page .update-device-row[data-state="cancelled"] .update-status::before {
+  content: "\f05e";
+  color: #6b7280;
+}
+
 .update-page .update-device-row[data-state="error"] .update-status::before {
   content: "\f06a";
   color: $red;

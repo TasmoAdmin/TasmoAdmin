@@ -393,6 +393,7 @@ class ConfigTest extends TestCase
             self::assertSame('auto', $config->read('nightmode'));
             self::assertSame('1883', $config->read('mqtt_discovery_port'));
             self::assertSame('50', $config->read('request_concurrency'));
+            self::assertSame('0', $config->read('update_concurrency'));
         } finally {
             unlink($dataDir.'/MyConfig.json');
             unlink($appRoot.'/.version');
@@ -491,6 +492,19 @@ class ConfigTest extends TestCase
         $config->write('request_concurrency', '75');
 
         self::assertSame(75, $config->getRequestConcurrency());
+    }
+
+    public function testGetUpdateConcurrencyReturnsConfiguredNonNegativeInteger(): void
+    {
+        $config = $this->getConfig();
+
+        self::assertSame(0, $config->getUpdateConcurrency());
+
+        $config->write('update_concurrency', '3');
+        self::assertSame(3, $config->getUpdateConcurrency());
+
+        $config->write('update_concurrency', '-2');
+        self::assertSame(0, $config->getUpdateConcurrency());
     }
 
     private function getConfig(): Config

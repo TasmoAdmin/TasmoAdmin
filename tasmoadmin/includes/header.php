@@ -69,6 +69,7 @@ $themeToggleMarkup = ob_get_clean();
                 force_upgrade: <?php echo $viewHelper->getValue(1 == $Config->read('force_upgrade')); ?>,
                 update_newer_only: <?php echo $viewHelper->getValue(1 == $Config->read('update_newer_only')); ?>,
                 request_concurrency: <?php echo $Config->getRequestConcurrency(); ?>,
+                update_concurrency: <?php echo $Config->getUpdateConcurrency(); ?>,
             };
 		</script>
 		<script src="<?php echo $urlHelper->js('compiled/vendor'); ?>"></script>

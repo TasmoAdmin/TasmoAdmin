@@ -183,6 +183,43 @@ function determineUpgradePlan(target, response) {
   };
 }
 
+async function runWithConcurrency(
+  items,
+  concurrency,
+  worker,
+  { shouldStop = (result) => result === "failed" } = {},
+) {
+  const numericConcurrency = Number(concurrency);
+  const normalizedConcurrency = Number.isFinite(numericConcurrency)
+    ? Math.max(0, Math.floor(numericConcurrency))
+    : 0;
+  const limit =
+    normalizedConcurrency > 0 ? normalizedConcurrency : items.length;
+  const results = new Array(items.length);
+  const skipped = [];
+  let nextIndex = 0;
+  let stop = false;
+
+  const runWorker = async () => {
+    while (!stop && nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      const result = await worker(items[index], index);
+      results[index] = result;
+      if (shouldStop(result)) {
+        stop = true;
+      }
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, runWorker),
+  );
+
+  skipped.push(...items.slice(nextIndex));
+  return { results, skipped };
+}
+
 module.exports = {
   describeReportedVersion,
   detectDevicePlatform,
@@ -193,6 +230,7 @@ module.exports = {
   isMinimalFirmwareResponse,
   isUpgradeStepComplete,
   resolveUpdateTarget,
+  runWithConcurrency,
   shouldTreatStatusAsSuccessful,
   versionUpgrade,
   versionsEqual,

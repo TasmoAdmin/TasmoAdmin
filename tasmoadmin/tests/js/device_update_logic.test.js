@@ -5,6 +5,7 @@ const {
   detectDevicePlatform,
   determineUpgradePlan,
   resolveUpdateTarget,
+  runWithConcurrency,
   shouldTreatStatusAsSuccessful,
   getFailureDetails,
   describeReportedVersion,
@@ -327,4 +328,75 @@ test("manual final step after the minimal image completes once a full firmware r
     }),
     true,
   );
+});
+
+test("runWithConcurrency limits the number of active workers", async () => {
+  const active = [];
+  let maxActive = 0;
+  const worker = async (item) => {
+    active.push(item);
+    maxActive = Math.max(maxActive, active.length);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active.splice(active.indexOf(item), 1);
+    return item;
+  };
+
+  const { results, skipped } = await runWithConcurrency(
+    [1, 2, 3, 4],
+    2,
+    worker,
+  );
+
+  assert.equal(maxActive, 2);
+  assert.deepEqual(results, [1, 2, 3, 4]);
+  assert.deepEqual(skipped, []);
+});
+
+test("runWithConcurrency treats zero as unlimited", async () => {
+  let active = 0;
+  let maxActive = 0;
+  const worker = async (item) => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active -= 1;
+    return item;
+  };
+
+  await runWithConcurrency([1, 2, 3], 0, worker);
+
+  assert.equal(maxActive, 3);
+});
+
+test("runWithConcurrency stops scheduling after a failed result", async () => {
+  const started = [];
+  let releaseFirst;
+  const firstCanFinish = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  const worker = async (item) => {
+    started.push(item);
+    if (item === "first") {
+      await firstCanFinish;
+      return "success";
+    }
+    if (item === "bad") {
+      return "failed";
+    }
+    return "success";
+  };
+
+  const run = runWithConcurrency(
+    ["first", "bad", "queued-1", "queued-2"],
+    2,
+    worker,
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  releaseFirst();
+  const { results, skipped } = await run;
+
+  assert.deepEqual(started, ["first", "bad"]);
+  assert.equal(results[0], "success");
+  assert.equal(results[1], "failed");
+  assert.deepEqual(skipped, ["queued-1", "queued-2"]);
 });

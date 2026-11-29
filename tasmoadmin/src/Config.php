@@ -50,6 +50,7 @@ class Config
         'connect_timeout' => '5',
         'timeout' => '5',
         'request_concurrency' => '50',
+        'update_concurrency' => '0',
         'mqtt_discovery_host' => '',
         'mqtt_discovery_port' => '1883',
         'mqtt_discovery_username' => '',
@@ -222,6 +223,11 @@ class Config
     public function getRequestConcurrency(): int
     {
         return (int) $this->read('request_concurrency');
+    }
+
+    public function getUpdateConcurrency(): int
+    {
+        return max(0, (int) $this->read('update_concurrency'));
     }
 
     private function cleanConfig(): array
