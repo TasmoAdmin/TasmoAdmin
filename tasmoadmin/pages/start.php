@@ -14,25 +14,6 @@ $devices = array_values(array_filter(
 <div class='container-fluid'>
 
 	<?php if (!empty($devices)) {
-	    $nightmode = '';   // todo: make function
-	    $h = date('H');
-
-	    if ('disable' === $Config->read('nightmode')) {
-	        $nightmode = '';
-	    } else {
-	        if ('auto' === $Config->read('nightmode')) {
-	            if ($h >= 18 || $h <= 8) {
-	                $nightmode = 'nightmode ';
-	            }
-	        } elseif ('always' === $Config->read('nightmode')) {
-	            $nightmode = 'nightmode ';
-	        }
-	    }
-
-	    $imgNight = '';
-	    if ('nightmode' === $nightmode) {
-	        $imgNight = 'night/';
-	    }
 	    ?>
 		<div class='startpage'>
 			<div class='card-holder'>
@@ -44,7 +25,7 @@ $devices = array_values(array_filter(
 	                    } else {
 	                        $type = 'bulb_1';
 	                    }
-	    $img = _RESOURCESURL_.'img/device_icons/'.$imgNight.$type.'_off.png';
+	    $img = _RESOURCESURL_.'img/device_icons/'.$type.'_off.png';
 
 	    ?>
 						<img class='box_device_image'
@@ -64,7 +45,7 @@ $devices = array_values(array_filter(
 			<?php foreach ($devices as $device_group) { ?>
 				<?php foreach ($device_group->names as $key => $devicename) { ?>
 					<?php
-	                        $img = _RESOURCESURL_.'img/device_icons/'.$imgNight.$device_group->img.'_off.png';
+	                        $img = _RESOURCESURL_.'img/device_icons/'.$device_group->img.'_off.png';
 				    ?>
 					<div class='card-holder'>
 						<div class='box_device position-relative' style=''

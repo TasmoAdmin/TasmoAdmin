@@ -33,8 +33,7 @@ use TasmoAdmin\Helper\HtmlAttributeHelper;
 						</div>
 					<?php } else { // only one friendlyname was editable v < 5.12.0h?>
 						<?php
-	                                $friendlyName = is_array($status->Status->FriendlyName)
-	                                    ? $status->Status->FriendlyName[0] : $status->Status->FriendlyName;
+	                                $friendlyName = $status->Status->FriendlyName;
 					    ?>
 						<div class="form-group">
 							<label for="FriendlyName" class="form-label">

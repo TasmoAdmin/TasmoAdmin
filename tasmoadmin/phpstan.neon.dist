@@ -5,7 +5,19 @@ parameters:
     paths:
         - %currentWorkingDirectory%/src
         - %currentWorkingDirectory%/tests
+        - %currentWorkingDirectory%/pages
     level: 5
     scanFiles:
         - %currentWorkingDirectory%/includes/bootstrap.php
         - %currentWorkingDirectory%/tests/bootstrap.php
+        - %currentWorkingDirectory%/phpstan/constants.php
+
+    # Pages are included by index.php's render_template()/render_raw(), which
+    # injects these variables via extract($request->attributes->all()) and
+    # includes/bootstrap.php. PHPStan analyses each file standalone, so the
+    # injected variables look undefined. Keep the list explicit: a variable
+    # not listed here still gets reported.
+    ignoreErrors:
+        - message: '#Variable \$(Config|container|status|config|title|urlHelper|device_id|lang|updateTargets|new_lang|mqttDiscoveryPasswordStored|error|docker|action) might not be defined\.#'
+          paths:
+              - pages/*
