@@ -101,7 +101,7 @@ if (isset($devices) && !empty($devices)) {
                             <div class="form-check">
                                 <input class="form-check-input device_checkbox"
                                        type="checkbox"
-                                       <?php if (isset($disabledDeviceIds) && array_key_exists($device_group->id, $disabledDeviceIds)) { ?>
+                                       <?php if (isset($disabledDeviceIds) && in_array($device_group->id, $disabledDeviceIds, true)) { ?>
                                            disabled="disabled"
                                        <?php } ?>
                                        value='<?php echo HtmlAttributeHelper::escape($device_group->id); ?>'

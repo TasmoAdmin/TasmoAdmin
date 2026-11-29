@@ -1,5 +1,6 @@
 <?php
 
+use TasmoAdmin\Device;
 use TasmoAdmin\DeviceRepository;
 use TasmoAdmin\Helper\OtaHelper;
 
@@ -25,7 +26,10 @@ if (empty($updateTargets) && !empty($_POST['new_firmware_path'])) {
 $deviceIds = $_POST['device_ids'] ?? [];
 
 $deviceRepository = $container->get(DeviceRepository::class);
-$devices = $deviceRepository->getDevicesByIds($deviceIds);
+$devices = array_values(array_filter(
+    $deviceRepository->getDevicesByIds($deviceIds),
+    static fn (Device $device): bool => $device->isUpdatable
+));
 
 $devicesJson = [];
 foreach ($devices as $device) {
@@ -40,7 +44,7 @@ foreach ($devices as $device) {
         <h2 class='text-sm-center mb-4'>
             <?php echo $title; ?>
         </h2>
-        <?php if (empty($deviceIds)) { ?>
+        <?php if (empty($devices)) { ?>
             <div class="alert alert-danger alert-dismissible fade show mb-4" data-bs-dismiss="alert" role="alert">
                 <?php echo __('NO_DEVICES_SELECTED', 'DEVICE_UPDATE'); ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>

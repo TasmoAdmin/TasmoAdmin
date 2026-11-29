@@ -177,4 +177,42 @@ class DevicesTableSortableColumnsTest extends TestCase
         self::assertStringContainsString('data-dialog-action="restart"', $output);
         self::assertStringContainsString("data-dialog-device-id='1'", $output);
     }
+
+    public function testDevicesTableDisablesCheckboxForNonUpdatableDevice(): void
+    {
+        if (!defined('_BASEURL_')) {
+            define('_BASEURL_', '/');
+        }
+        if (!defined('_RESOURCESURL_')) {
+            define('_RESOURCESURL_', '/resources/');
+        }
+
+        $devices = [
+            new Device(1, ['Desk Lamp'], '192.168.1.10', '', '', isUpdatable: true),
+            new Device(3, ['Locked Device'], '192.168.1.11', '', '', isUpdatable: false),
+        ];
+        $disabledDeviceIds = array_map(
+            static fn (Device $device): ?int => $device->id,
+            array_filter($devices, static fn (Device $device): bool => !$device->isUpdatable)
+        );
+        $deviceLinks = true;
+        $deviceLinksHideClass = '';
+
+        ob_start();
+
+        include __DIR__.'/../../pages/elements/devices_table.php';
+        $output = ob_get_clean();
+
+        self::assertIsString($output);
+
+        self::assertMatchesRegularExpression(
+            '/<input(?=[^>]*id="cb_3")[^>]*disabled="disabled"[^>]*>/s',
+            $output
+        );
+        self::assertMatchesRegularExpression(
+            '/<input(?=[^>]*id="cb_1")(?![^>]*disabled)[^>]*>/s',
+            $output,
+            'Updatable device checkbox must not be disabled'
+        );
+    }
 }
