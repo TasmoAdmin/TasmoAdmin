@@ -7,6 +7,7 @@ import {
   describeReportedVersion,
   getReportedVersion,
   isUpgradeStepComplete,
+  runWithConcurrency,
 } from "./device_update_logic.js";
 import { waitForI18n } from "./app";
 
@@ -16,6 +17,7 @@ const Level = {
   info: "info",
   error: "error",
   success: "success",
+  warning: "warning",
 };
 
 const State = {
@@ -24,10 +26,18 @@ const State = {
   success: "success",
   skipped: "skipped",
   error: "error",
+  cancelled: "cancelled",
 };
 
-// rows sorted by urgency: failures first, then running, queued, done
-const stateOrder = ["error", "active", "pending", "skipped", "success"];
+// rows sorted by urgency: failures and cancellations first, then running, queued, done
+const stateOrder = [
+  "error",
+  "cancelled",
+  "active",
+  "pending",
+  "skipped",
+  "success",
+];
 
 const updateTargets = JSON.parse(
   document.getElementById("update_targets").value || "{}",
@@ -255,6 +265,8 @@ function refreshSummary() {
     } else if (state === State.error) {
       counts.error++;
       counts.finished++;
+    } else if (state === State.cancelled) {
+      counts.finished++;
     } else if (state === State.active) {
       counts.active++;
     }
@@ -290,7 +302,8 @@ function setState(deviceId, state) {
     return;
   }
   row.els.root.dataset.state = state;
-  row.els.retry.classList.toggle("d-none", state !== State.error);
+  const retryable = [State.error, State.cancelled].includes(state);
+  row.els.retry.classList.toggle("d-none", !retryable);
   if (state !== State.pending) {
     row.els.phase.classList.remove("text-muted");
   }
@@ -505,16 +518,16 @@ async function retryDevice(deviceId) {
   log(deviceId, "———————", Level.info);
   setPhase(deviceId, $.i18n("DEVICE_UPDATE_WAITING"));
   setState(deviceId, State.active);
-  const success = await updateDevice(row.device);
+  const result = await updateDevice(row.device);
   retriesInFlight--;
   refreshSummary();
   completeIfDone();
-  return success;
+  return ["success", "skipped"].includes(result);
 }
 
 function allFinished() {
   return [...rows.values()].every((row) =>
-    [State.success, State.skipped, State.error].includes(
+    [State.success, State.skipped, State.error, State.cancelled].includes(
       row.els.root.dataset.state,
     ),
   );
@@ -544,7 +557,7 @@ async function sleepWithCountdown(deviceId, milliseconds, label) {
   }
 }
 
-async function updateDevice(device) {
+async function updateDevice(device, { shouldContinue = () => true } = {}) {
   const row = rows.get(device.id);
   setState(device.id, State.active);
   setPhase(device.id, $.i18n("BLOCK_UPDATE_CHECKING_VERSION"));
@@ -570,7 +583,7 @@ async function updateDevice(device) {
       );
       setPhase(device.id, $.i18n("BLOCK_UPDATE_DEVICE_AT_TARGET_VERSION"));
       setState(device.id, State.skipped);
-      return true;
+      return "skipped";
     }
 
     if (
@@ -588,7 +601,15 @@ async function updateDevice(device) {
         $.i18n("BLOCK_UPDATE_DEVICE_NEWER_THAN_TARGET_VERSION"),
       );
       setState(device.id, State.skipped);
-      return true;
+      return "skipped";
+    }
+
+    if (!shouldContinue()) {
+      const message = $.i18n("DEVICE_UPDATE_SKIPPED_AFTER_ERROR");
+      log(device.id, message, Level.warning);
+      setPhase(device.id, message);
+      setState(device.id, State.cancelled);
+      return "cancelled";
     }
 
     const upgradePlan = determineUpgradePlan(updateTarget, response);
@@ -600,7 +621,7 @@ async function updateDevice(device) {
       );
       setPhase(device.id, $.i18n(upgradePlan.key, ...upgradePlan.values));
       setState(device.id, State.error);
-      return false;
+      return "blocked";
     }
 
     buildSteps(row, upgradePlan);
@@ -685,7 +706,7 @@ async function updateDevice(device) {
         log(device.id, failureText, Level.error);
         setPhase(device.id, failureText);
         setState(device.id, State.error);
-        return false;
+        return "failed";
       }
 
       setStepState(row, index, "done");
@@ -705,12 +726,12 @@ async function updateDevice(device) {
       `${$.i18n("BLOCK_UPDATE_FINISH_SUCCESS")} · ${$.i18n("DEVICE_UPDATE_DONE_IN", duration)}`,
     );
     setState(device.id, State.success);
-    return true;
+    return "success";
   } catch (e) {
     log(device.id, e.message, Level.error);
     setPhase(device.id, e.message);
     setState(device.id, State.error);
-    return false;
+    return "failed";
   }
 }
 
@@ -752,6 +773,32 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
   }
-  await Promise.all(devices.map((device) => updateDevice(device)));
+  let stopRequested = false;
+  const updateWithStop = async (device) => {
+    const result = await updateDevice(device, {
+      shouldContinue: () => !stopRequested,
+    });
+    if (result === "failed") {
+      stopRequested = true;
+    }
+    return result;
+  };
+  const { skipped: skippedDevices } = await runWithConcurrency(
+    devices,
+    config.update_concurrency,
+    updateWithStop,
+  );
+
+  if (stopRequested) {
+    logGlobal($.i18n("DEVICE_UPDATE_STOPPED_AFTER_ERROR"), Level.warning);
+  }
+  if (skippedDevices.length > 0) {
+    const message = $.i18n("DEVICE_UPDATE_SKIPPED_AFTER_ERROR");
+    for (const device of skippedDevices) {
+      setPhase(device.id, message);
+      setState(device.id, State.cancelled);
+    }
+  }
+
   completeIfDone();
 });

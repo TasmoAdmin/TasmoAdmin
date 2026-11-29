@@ -42,6 +42,11 @@ class HeaderDevicesNavigationTest extends TestCase
             {
                 return 4;
             }
+
+            public function getUpdateConcurrency(): int
+            {
+                return 2;
+            }
         };
 
         $container = new class {

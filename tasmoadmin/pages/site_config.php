@@ -61,6 +61,13 @@ if (isset($_POST['clean_temp_cache'])) {
         $settings['update_newer_only'] = '0';
     }
 
+    if (array_key_exists('update_concurrency', $settings)) {
+        $updateConcurrency = $settings['update_concurrency'];
+        $settings['update_concurrency'] = is_numeric($updateConcurrency)
+            ? (string) max(0, (int) $updateConcurrency)
+            : '0';
+    }
+
     if (empty($settings['password'])) {
         unset($settings['password']);
     } else {
@@ -556,6 +563,23 @@ $autoFirmwareChannels = ['stable', 'dev'];
                     					<small id="requestConcurrencyHelp" class="text-body-secondary">
 						<?php echo __('CONFIG_REQUEST_CONCURRENCY_HELP', 'USER_CONFIG'); ?>
 					</small>
+                </div>
+                <div class="col col-12 col-md-6">
+                    <label for="update_concurrency">
+                        <?php echo __('CONFIG_UPDATE_CONCURRENCY', 'USER_CONFIG'); ?>
+                    </label>
+                    <input type="number"
+                           class="form-control"
+                           id="update_concurrency"
+                           name='update_concurrency'
+                           min="0"
+                           step="1"
+                           placeholder="<?php echo __('PLEASE_ENTER'); ?>"
+                           value='<?php echo HtmlAttributeHelper::escape($config['update_concurrency']); ?>'
+                    >
+                    <small id="updateConcurrencyHelp" class="text-body-secondary">
+                        <?php echo __('CONFIG_UPDATE_CONCURRENCY_HELP', 'USER_CONFIG'); ?>
+                    </small>
                 </div>
             </div>
             </div>
