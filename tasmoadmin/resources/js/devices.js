@@ -9,7 +9,6 @@ import {
   getDistance,
   getEnergyPower,
   getRefreshTime,
-  chunkArray,
   onI18nReady,
   refreshTooltip,
 } from "./app";
@@ -71,7 +70,7 @@ onI18nReady(function () {
     initDeviceFilter();
   }
 
-  updateAllStatus();
+  updateStatus();
 
   initCommandHelper();
 
@@ -536,218 +535,139 @@ function showRestartPendingState(deviceId) {
 }
 
 function updateStatus() {
-  const batchSize = config.request_concurrency;
-  const rows = $("#device-list tbody tr").toArray();
-  const batches = chunkArray(rows, batchSize);
+  const device_holder = $("#device-list");
+
+  if (device_holder.hasClass("updating")) {
+    console.log("[Devices][updateStatus]SKIP");
+    return;
+  }
+  device_holder.addClass("updating");
+
+  const rows = device_holder.find("tbody tr").toArray();
+  const deviceIds = [
+    ...new Set(rows.map((tr) => String($(tr).data("device_id")))),
+  ];
+
+  if (deviceIds.length === 0) {
+    device_holder.removeClass("updating");
+    return;
+  }
+
+  const timeout = Math.min(rows.length * 15, 170);
 
   console.log(
-    `[Devices][updateStatus] Processing ${rows.length} in ${batches.length} batches with batch size of ${batchSize}`,
+    `[Devices][updateStatus] streaming status for ${deviceIds.length} devices`,
   );
 
-  processBatchesSequentially(batches);
-}
-
-function processBatchesSequentially(batches) {
-  const processBatch = (batch) => {
-    const promises = batch.map((tr) => processRow($(tr)));
-    return Promise.all(promises); // Wait for all AJAX calls in the batch to complete
-  };
-
-  let promiseChain = Promise.resolve(); // Start with an empty promise
-  batches.forEach((batch) => {
-    promiseChain = promiseChain.then(() => processBatch(batch));
-  });
-
-  promiseChain.catch((error) => {
-    console.error("Error processing batches:", error);
-  });
-}
-
-function processRow($tr) {
-  return new Promise((resolve) => {
-    let device_ip = $tr.data("device_ip");
-    let device_id = $tr.data("device_id");
-    let device_relais = $tr.data("device_relais");
-    let device_group = $tr.data("device_group");
-
-    if (!$tr.hasClass("updating")) {
-      console.log("[Devices][updateStatus]get status from " + device_ip);
-      $tr.addClass("updating");
-
-      if (device_group === "multi" && device_relais > 1) {
-        console.log("[Devices][updateStatus]SKIP multi " + device_ip);
-        resolve(); // Skip this row
-        return;
-      }
-
-      sonoff.getStatus(device_ip, device_id, function (data) {
-        if (
-          data &&
-          !data.ERROR &&
-          !data.WARNING &&
-          data !== "" &&
-          data !== undefined &&
-          data.statusText === undefined
-        ) {
-          if (device_group === "multi") {
-            $(
-              '#device-list tbody tr[data-device_group="multi"][data-device_ip="' +
-                device_ip +
-                '"]',
-            ).each(function (key, grouptr) {
-              let device_relais = $(grouptr).data("device_relais");
-              let device_status = sonoff.parseDeviceStatus(data, device_relais);
-
-              updateRow($(grouptr), data, device_status);
-              $(grouptr).removeClass("updating");
-            });
-          } else {
-            let device_status = sonoff.parseDeviceStatus(data, device_relais);
-            updateRow($tr, data, device_status);
-          }
-        } else {
-          console.log("ERROR => " + JSON.stringify(data));
-          if (device_group === "multi") {
-            $(
-              '#device-list tbody tr[data-device_group="multi"][data-device_ip="' +
-                device_ip +
-                '"]',
-            ).each(function (key, grouptr) {
-              if (!$(grouptr).hasClass("restarting")) {
-                $(grouptr)
-                  .find(".status")
-                  .find("input")
-                  .parent()
-                  .addClass("error");
-              }
-              if (!$(grouptr).hasClass("restarting")) {
-                $(grouptr)
-                  .find("td")
-                  .each(function (key, td) {
-                    if ($(td).find(".loader").length > 0) {
-                      $(td).find("span").text("-");
-                    }
-                  });
-              }
-
-              $(grouptr).removeClass("updating");
-            });
-          } else {
-            if (!$tr.hasClass("restarting")) {
-              $tr.find(".status").find("input").parent().addClass("error");
-            }
-            $tr.removeClass("updating");
-          }
-        }
-        resolve(); // Mark this row as processed
-      });
-    } else {
-      console.log("[Devices][updateStatus]SKIP get status from " + device_ip);
-      resolve(); // Already updating, skip
+  const pending = new Map();
+  rows.forEach((tr) => {
+    const deviceId = String($(tr).data("device_id"));
+    if (!pending.has(deviceId)) {
+      pending.set(deviceId, []);
     }
+    pending.get(deviceId).push(tr);
   });
-}
 
-function updateAllStatus() {
-  let device_holder = $("#device-list");
-
-  if (!device_holder.hasClass("updating")) {
-    device_holder.addClass("updating");
-
-    console.log("[Devices][updateAllStatus]START");
-
-    let timeout = device_holder.find("tbody tr").length * 15; //max 12 sec per device
-
-    sonoff.getAllStatus(timeout, function (result) {
-      device_holder.find("tbody tr").each(function (key, tr) {
-        let device_id = $(tr).data("device_id");
-        let device_relais = $(tr).data("device_relais");
-        let device_group = $(tr).data("device_group");
-        let data = result[device_id] || undefined;
-        if (
-          data !== undefined &&
-          !$.isEmptyObject(data) &&
-          !data.ERROR &&
-          !data.WARNING &&
-          data !== "" &&
-          data.statusText === undefined
-        ) {
-          console.log(
-            "[LIST][updateAllStatus][" +
-              device_id +
-              "]MSG => " +
-              JSON.stringify(data),
-          );
-
-          let device_status = sonoff.parseDeviceStatus(data, device_relais);
-
-          $(tr).removeAttr("data-bs-title").removeAttr("data-bs-toggle");
-
-          updateRow($(tr), data, device_status);
-          $(tr).find(".status").find("input").parent().removeClass("error");
-        } else {
-          console.log(
-            "[LIST][updateAllStatus][" +
-              device_id +
-              "][ERROR] DATA => " +
-              JSON.stringify(data),
-          );
-
-          if ($(tr).hasClass("toggled")) {
-            $(tr).removeClass("toggled");
-          } else if (!$(tr).hasClass("restarting")) {
-            $(tr)
-              .find(".status")
-              .find("input")
-              //.removeProp( "checked" )
-              .parent()
-              .addClass("error");
-          }
-
-          let msg = $.i18n("ERROR");
-          if (data !== undefined) {
-            if (data.ERROR !== undefined) {
-              msg = data.ERROR;
-            } else if (data.WARNING !== undefined) {
-              msg = data.WARNING;
-            } else if (data.statusText !== undefined) {
-              msg = data.statusText;
-            }
-          } else {
-            msg = "data is empty";
-          }
-
-          if (!$(tr).hasClass("restarting")) {
-            disposeTooltip(tr);
-            $(tr).attr("data-bs-title", msg).attr("data-bs-toggle", "tooltip");
-            refreshTooltip(tr, {
-              html: false,
-              delay: 700,
-            });
-          } else {
-            disposeTooltip(tr);
-          }
-
-          //$( tr ).find( ".rssi span" ).html( $.i18n( 'ERROR' ) );
-          //$( tr ).find( ".runtime span" ).html( "-" );
-          //$( tr ).find( ".version span" ).html( "-" );
-          //$( tr ).find( "td.more:not(.static) span" ).html( "-" );
-          if (!$(tr).hasClass("restarting")) {
-            $(tr)
-              .find("td")
-              .each(function (key, td) {
-                if ($(td).find(".loader").length > 0) {
-                  $(td).find("span").text("-");
-                }
-              });
-          }
+  sonoff
+    .streamAllStatus(
+      timeout,
+      function (id, data) {
+        const deviceId = String(id);
+        const deviceRows = pending.get(deviceId);
+        if (!deviceRows) {
+          return;
         }
+        pending.delete(deviceId);
+        deviceRows.forEach((tr) => renderStatusRow($(tr), data));
+      },
+      deviceIds,
+    )
+    .then(function () {
+      // Devices that never produced a result (aborted stream, missing id)
+      // get the same error state the old batch response produced.
+      pending.forEach((deviceRows) => {
+        deviceRows.forEach((tr) => renderStatusRow($(tr), undefined));
       });
-
+      pending.clear();
+    })
+    .finally(function () {
       device_holder.removeClass("updating");
     });
+}
+
+function renderStatusRow($tr, data) {
+  const device_id = $tr.data("device_id");
+  const device_relais = $tr.data("device_relais");
+
+  if (
+    data !== undefined &&
+    !$.isEmptyObject(data) &&
+    !data.ERROR &&
+    !data.WARNING &&
+    data !== "" &&
+    data.statusText === undefined
+  ) {
+    console.log(
+      "[LIST][updateStatus][" + device_id + "]MSG => " + JSON.stringify(data),
+    );
+
+    const device_status = sonoff.parseDeviceStatus(data, device_relais);
+
+    $tr.removeAttr("data-bs-title").removeAttr("data-bs-toggle");
+
+    updateRow($tr, data, device_status);
+    $tr.find(".status").find("input").parent().removeClass("error");
   } else {
-    console.log("[Devices][updateAllStatus]SKIP");
+    console.log(
+      "[LIST][updateStatus][" +
+        device_id +
+        "][ERROR] DATA => " +
+        JSON.stringify(data),
+    );
+
+    if ($tr.hasClass("toggled")) {
+      $tr.removeClass("toggled");
+    } else if (!$tr.hasClass("restarting")) {
+      $tr
+        .find(".status")
+        .find("input")
+        //.removeProp( "checked" )
+        .parent()
+        .addClass("error");
+    }
+
+    let msg = $.i18n("ERROR");
+    if (data !== undefined) {
+      if (data.ERROR !== undefined) {
+        msg = data.ERROR;
+      } else if (data.WARNING !== undefined) {
+        msg = data.WARNING;
+      } else if (data.statusText !== undefined) {
+        msg = data.statusText;
+      }
+    } else {
+      msg = "data is empty";
+    }
+
+    const rowElement = $tr.get(0);
+    if (!$tr.hasClass("restarting")) {
+      disposeTooltip(rowElement);
+      $tr.attr("data-bs-title", msg).attr("data-bs-toggle", "tooltip");
+      refreshTooltip(rowElement, {
+        html: false,
+        delay: 700,
+      });
+    } else {
+      disposeTooltip(rowElement);
+    }
+
+    if (!$tr.hasClass("restarting")) {
+      $tr.find("td").each(function (key, td) {
+        if ($(td).find(".loader").length > 0) {
+          $(td).find("span").text("-");
+        }
+      });
+    }
   }
 }
 function deviceTools() {

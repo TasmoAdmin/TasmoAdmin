@@ -614,6 +614,34 @@ class SonoffTest extends TestCase
         self::assertSame('connection timed out', $result[1]->ERROR);
     }
 
+    public function testDoAjaxAllInvokesResultCallbackForEachDevice(): void
+    {
+        $repository = $this->createMock(DeviceRepository::class);
+        $repository->expects(self::once())
+            ->method('getDevices')
+            ->willReturn([
+                new Device(1, ['socket-1'], '192.168.1.1', 'user', 'pass', 'img', 1, false, false, false, []),
+                new Device(2, ['socket-2'], '192.168.1.2', 'user', 'pass', 'img', 2, false, false, false, []),
+            ])
+        ;
+
+        $sonoff = new Sonoff($repository, $this->getClient([
+            new Response(200, [], '{"Status":{"DeviceName":"socket-1"}}'),
+            new Response(200, [], '{"Status":{"DeviceName":"socket-2"}}'),
+        ]), $this->getTestConfig());
+
+        $emitted = [];
+        $result = $sonoff->doAjaxAll([], static function (int $id, $data) use (&$emitted): void {
+            $emitted[$id] = $data;
+        });
+
+        self::assertSame([1, 2], array_keys($emitted));
+        self::assertSame('socket-1', $emitted[1]->Status->DeviceName);
+        self::assertSame('socket-2', $emitted[2]->Status->DeviceName);
+        self::assertSame('socket-1', $result[1]->Status->DeviceName);
+        self::assertSame('socket-2', $result[2]->Status->DeviceName);
+    }
+
     public function testGetFullTopicRetriesAfterWarningAndReturnsSecondAttempt(): void
     {
         $device = DeviceFactory::fromArray([1, 'socket-1', '192.168.1.8']);

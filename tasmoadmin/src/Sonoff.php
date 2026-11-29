@@ -316,7 +316,7 @@ class Sonoff
         return $this->deviceRepository->getDeviceById($id);
     }
 
-    public function doAjaxAll(array $ids = []): array
+    public function doAjaxAll(array $ids = [], ?callable $onResult = null): array
     {
         ini_set('max_execution_time', Constants::EXTENDED_MAX_EXECUTION_TIME);
 
@@ -350,19 +350,27 @@ class Sonoff
         $results = [];
         $pool = new Pool($this->client, $requests($urlData), [
             'concurrency' => $this->config->getRequestConcurrency(),
-            'fulfilled' => function (Response $response, $index) use (&$results, $urlData) {
+            'fulfilled' => function (Response $response, $index) use (&$results, $urlData, $onResult) {
                 if (connection_aborted()) {
                     return;
                 }
-                $results[$urlData[$index]['id']] = $this->responseParser->processResult($response->getBody()->getContents());
+                $data = $this->responseParser->processResult($response->getBody()->getContents());
+                $results[$urlData[$index]['id']] = $data;
+                if (null !== $onResult) {
+                    $onResult($urlData[$index]['id'], $data);
+                }
             },
-            'rejected' => function ($reason, $index) use (&$results, $urlData) {
+            'rejected' => function ($reason, $index) use (&$results, $urlData, $onResult) {
                 if (connection_aborted()) {
                     return;
                 }
-                $results[$urlData[$index]['id']] = (object) [
+                $data = (object) [
                     'ERROR' => $reason instanceof \Throwable ? $reason->getMessage() : (string) $reason,
                 ];
+                $results[$urlData[$index]['id']] = $data;
+                if (null !== $onResult) {
+                    $onResult($urlData[$index]['id'], $data);
+                }
             },
         ]);
 
