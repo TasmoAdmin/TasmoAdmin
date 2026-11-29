@@ -33,7 +33,8 @@ if (isset($_POST['doAjax'])) {
 
 if (isset($_POST['doAjaxAll'])) {
     session_write_close(); // stop blocking other ajax batch
-    $data = $Sonoff->doAjaxAll();
+    $ids = isset($_POST['ids']) ? array_map('intval', explode(',', (string) $_POST['ids'])) : [];
+    $data = $Sonoff->doAjaxAll($ids);
 
     header('Content-Type: application/json');
     echo json_encode($data);

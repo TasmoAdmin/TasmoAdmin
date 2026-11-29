@@ -38,10 +38,10 @@ class Sonoff {
    * @param {int} timeout
    * @param {callback} callback
    */
-  getAllStatus(timeout, callback) {
+  getAllStatus(timeout, callback, ids, always) {
     var cmnd = "Status 0";
 
-    this._doAjaxAll(timeout, cmnd, callback);
+    this._doAjaxAll(timeout, cmnd, callback, ids, always);
   }
 
   updateConfig(device_id, cmnd, newvalue, callback) {
@@ -138,28 +138,37 @@ class Sonoff {
    * @param {callback} callback
    * @private
    */
-  _doAjaxAll(timeout, cmnd, callback) {
+  _doAjaxAll(timeout, cmnd, callback, ids, always) {
     var timeout = timeout || this.options.timeout;
+    var data = {
+      doAjaxAll: 1,
+      csrf_token: this.options.csrf_token,
+      cmnd: encodeURIComponent(cmnd),
+    };
+    if (ids && ids.length > 0) {
+      data.ids = ids.join(",");
+    }
     $.ajax({
       dataType: "json",
       url: `${this.options.base_url}actions`,
       timeout: timeout * 1000,
       cache: false,
       type: "post",
-      data: {
-        doAjaxAll: 1,
-        csrf_token: this.options.csrf_token,
-        cmnd: encodeURIComponent(cmnd),
-      },
-      success: function (data) {
+      data: data,
+      success: function (response) {
         console.log("[Sonoff][doAjaxAll] Got response from: " + cmnd);
-        if (data.WARNING) {
-          alert(ip + ": " + data.WARNING);
+        if (response.WARNING) {
+          alert(response.WARNING);
         }
-        callback(data);
+        callback(response);
       },
       error: function (data, xmlhttprequest, textstatus, message) {
         callback(data);
+      },
+      always: function () {
+        if (typeof always === "function") {
+          always();
+        }
       },
     });
   }
