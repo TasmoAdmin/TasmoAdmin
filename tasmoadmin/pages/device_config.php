@@ -13,48 +13,46 @@ $device = $Sonoff->getDeviceById($device_id);
 
 if (!empty($_POST['save'])) {
     $activeTabIndex = (int) $_POST['tab-index'];
-    if (isset($_POST['save'])) {
-        unset($_POST['save'], $_POST['tab-index']);
+    unset($_POST['save'], $_POST['tab-index']);
 
-        $settings = $_POST;
-        if (3 === $activeTabIndex) {
-            $result = $Sonoff->saveTimers($device, $settings);
-        } else {
-            if (!isset($_POST['Password1']) || empty($settings['Password1'])
-                || '' == $settings['Password1']) {
-                unset($settings['Password1']);
-            }
-            if (!isset($settings['Password2']) || empty($settings['Password2'])
-                || '' == $settings['Password2']) {
-                unset($settings['Password2']);
-            }
-            if (isset($settings['IPAddress1']) && !empty($settings['IPAddress1'])
-                && '' != $settings['IPAddress1']) {
-                if ('0.0.0.0' != $settings['IPAddress1']) {
-                    if ($device->ip == $settings['IPAddress1']) {
-                        unset($settings['IPAddress1']);
-                    }
+    $settings = $_POST;
+    if (3 === $activeTabIndex) {
+        $result = $Sonoff->saveTimers($device, $settings);
+    } else {
+        if (!isset($_POST['Password1']) || empty($settings['Password1'])
+            || '' == $settings['Password1']) {
+            unset($settings['Password1']);
+        }
+        if (!isset($settings['Password2']) || empty($settings['Password2'])
+            || '' == $settings['Password2']) {
+            unset($settings['Password2']);
+        }
+        if (isset($settings['IPAddress1']) && !empty($settings['IPAddress1'])
+            && '' != $settings['IPAddress1']) {
+            if ('0.0.0.0' != $settings['IPAddress1']) {
+                if ($device->ip == $settings['IPAddress1']) {
+                    unset($settings['IPAddress1']);
                 }
             }
+        }
 
-            $backlog = 'Backlog ';
-            foreach ($settings as $settingKey => $settingVal) {
-                $settingVal = trim($settingVal);
-                if ('' == $settingVal) {
-                    continue;
-                }
-                $backlog .= $settingKey.' '.$settingVal.'; ';
+        $backlog = 'Backlog ';
+        foreach ($settings as $settingKey => $settingVal) {
+            $settingVal = trim($settingVal);
+            if ('' == $settingVal) {
+                continue;
             }
-            $backlog = trim($backlog);
+            $backlog .= $settingKey.' '.$settingVal.'; ';
+        }
+        $backlog = trim($backlog);
 
-            $result = $Sonoff->saveConfig($device, $backlog);
-        }
-        $msg = __('MSG_CONFIG_SAVED', 'DEVICE_CONFIG');
-        if (isset($backlog)) {
-            $msg .= '<br/> '.$backlog;
-        }
-        sleep(3 === $activeTabIndex ? 2 : count($settings));
+        $result = $Sonoff->saveConfig($device, $backlog);
     }
+    $msg = __('MSG_CONFIG_SAVED', 'DEVICE_CONFIG');
+    if (isset($backlog)) {
+        $msg .= '<br/> '.$backlog;
+    }
+    sleep(3 === $activeTabIndex ? 2 : count($settings));
 }
 
 $status = $Sonoff->getAllStatus($device);

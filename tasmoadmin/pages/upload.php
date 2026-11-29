@@ -208,9 +208,7 @@ if (isset($_POST['upload'])) {
             ).': '.$result->getTagName().' | '.__('DATE', 'DEVICE_UPDATE').' '.$result->getPublishedAt()->format('Y-m-d');
         }
 
-        if (!empty($updateTargets)) {
-            $messages[] = __('AUTO_SUCCESSFULL_DOWNLOADED', 'DEVICE_UPDATE').'<br/>';
-        }
+        $messages[] = __('AUTO_SUCCESSFULL_DOWNLOADED', 'DEVICE_UPDATE').'<br/>';
     } catch (Throwable $e) {
         $errors[] = __('AUTO_ERROR_DOWNLOAD', 'DEVICE_UPDATE').'<br/>'.$e->getMessage();
     }
@@ -245,12 +243,12 @@ foreach ($updateTargets as $platform => $updateTarget) {
     }
 
     $updateTargets[$platform] = [
-        'minimalOtaUrl' => !empty($updateTarget['minimalFirmwarePath'] ?? '')
+        'minimalOtaUrl' => !empty($updateTarget['minimalFirmwarePath'])
             ? $otaHelper->getFirmwareUrl($updateTarget['minimalFirmwarePath'])
             : '',
         'otaUrl' => $otaHelper->getFirmwareUrl($updateTarget['newFirmwarePath']),
         'targetVersion' => $updateTarget['targetVersion'],
-        'source' => $updateTarget['source'] ?? 'automatic',
+        'source' => $updateTarget['source'],
     ];
 }
 $firmwareChecker = new FirmwareChecker(GuzzleFactory::getClient($Config));

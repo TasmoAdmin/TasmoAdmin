@@ -272,7 +272,7 @@ $mqttDiscoveryTimeoutSeconds = $_POST['mqtt_discovery_timeout_seconds'] ?? $Conf
             </li>
         </ul>
 
-        <?php if (isset($error) && $error) { ?>
+        <?php if ($error) { ?>
             <div class="alert alert-danger fade show mb-5" role="alert">
                 <?php echo HtmlAttributeHelper::escape($msg); ?>
             </div>
