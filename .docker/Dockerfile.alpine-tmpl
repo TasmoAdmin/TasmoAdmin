@@ -1,4 +1,4 @@
-ARG BUILD_FROM=amd64/alpine:3.25
+ARG BUILD_FROM=alpine:3.24
 
 
 # Container versions
@@ -33,8 +33,8 @@ ARG BUILD_VERSION=dev
 # Dependency versions
 ARG S6_OVERLAY_VERSION=3.1.6.2
 
-# Install base system
-ARG BUILD_ARCH=amd64
+# Set by BuildKit from the target platform
+ARG TARGETARCH
 
 SHELL ["/bin/sh", "-o", "pipefail", "-c"]
 
@@ -65,9 +65,11 @@ RUN apk add --no-cache --virtual .build-dependencies \
         php85-mbstring \
         php85 \
     \
-    && S6_ARCH="${BUILD_ARCH}" \
-    && if [ "${BUILD_ARCH}" = "amd64" ]; then S6_ARCH="x86_64"; \
-    elif [ "${BUILD_ARCH}" = "arm32v7" ]; then S6_ARCH="arm"; fi \
+    && case "${TARGETARCH}" in \
+        amd64) S6_ARCH=x86_64 ;; \
+        arm64) S6_ARCH=aarch64 ;; \
+        *) S6_ARCH="${TARGETARCH}" ;; \
+    esac \
     \
     && curl -L -s "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz" \
         | tar -C / -Jxpf - \
