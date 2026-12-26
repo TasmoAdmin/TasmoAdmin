@@ -13,6 +13,9 @@ jobs:
   release-docker:
     name: Release new version
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
     steps:
     - uses: actions/checkout@v7
     - name: Set up QEMU
@@ -40,6 +43,8 @@ jobs:
   release-artifact:
     name: Release new version
     runs-on: ubuntu-26.04
+    permissions:
+      contents: write
     steps:
     - uses: actions/checkout@v7
     - uses: shivammathur/setup-php@v2
