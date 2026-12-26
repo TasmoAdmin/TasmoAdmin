@@ -145,17 +145,6 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "//.docker/docker.sh/"
-      ],
-      "matchStrings": [
-        "ALPINE_VERSION=[\"']?(?<currentValue>.+?)[\"']?\\s+"
-      ],
-      "datasourceTemplate": "docker",
-      "depNameTemplate": "alpine:{{currentValue}}"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
         "//.docker/Dockerfile.alpine-tmpl/"
       ],
       "matchStrings": [

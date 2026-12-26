@@ -2,7 +2,6 @@
 set -o errexit
 
 TARGET=ghcr.io/tasmoadmin/tasmoadmin
-ALPINE_VERSION=3.24
 BUILD_REF="${BUILD_REF:=dev}"
 BUILD_VERSION="${BUILD_VERSION:=dev}"
 
@@ -64,17 +63,17 @@ docker_build() {
 
 docker_build_amd64() {
     echo "DOCKER BUILD: Build amd64."
-    docker_build_platform linux/amd64 amd64/alpine:${ALPINE_VERSION} amd64 ${TARGET}:build-alpine-amd64
+    docker_build_platform linux/amd64 ${TARGET}:build-alpine-amd64
 }
 
 docker_build_arm() {
     echo "DOCKER BUILD: Build arm."
-    docker_build_platform linux/arm/v7 arm32v7/alpine:${ALPINE_VERSION} arm32v7 ${TARGET}:build-alpine-arm32v7
+    docker_build_platform linux/arm/v7 ${TARGET}:build-alpine-arm32v7
 }
 
 docker_build_arm64()  {
     echo "DOCKER BUILD: Build arm64."
-    docker_build_platform linux/arm64 arm64v8/alpine:${ALPINE_VERSION} aarch64 ${TARGET}:build-alpine-arm64v8
+    docker_build_platform linux/arm64 ${TARGET}:build-alpine-arm64v8
 }
 
 docker_test() {
@@ -139,107 +138,24 @@ docker_push() {
 }
 
 docker_manifest_list() {
-    echo "DOCKER MANIFEST: Create and Push docker manifest lists."
-    docker_manifest_list_version
+    local tags=(--tag "$TARGET:$BUILD_VERSION")
+    case $BUILD_VERSION in
+        dev) ;;
+        *beta*) tags+=(--tag "$TARGET:beta") ;;
+        *) tags+=(--tag "$TARGET:latest") ;;
+    esac
 
-    if [[ ${BUILD_VERSION} == "dev" ]]; then
-        echo "DOCKER MANIFEST: Create and Push docker manifest lists DEV."
-    elif [[ ${BUILD_VERSION} == *"beta"* ]]; then
-        echo "DOCKER MANIFEST: Create and Push docker manifest lists BETA."
-        docker_manifest_list_beta
-	  else
-        echo "DOCKER MANIFEST: Create and Push docker manifest lists LATEST."
-        docker_manifest_list_latest
-    fi
-
-    docker_manifest_list_version_os_arch
-}
-
-docker_manifest_list_version() {
-  # Manifest Create BUILD_VERSION
-  echo "DOCKER MANIFEST: Create and Push docker manifest list - $TARGET:$BUILD_VERSION."
-  docker manifest create $TARGET:$BUILD_VERSION \
-      $TARGET:$BUILD_VERSION-alpine-amd64 \
-      $TARGET:$BUILD_VERSION-alpine-arm32v7 \
-      $TARGET:$BUILD_VERSION-alpine-arm64v8
-
-  # Manifest Annotate BUILD_VERSION
-  docker manifest annotate $TARGET:$BUILD_VERSION $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
-  docker manifest annotate $TARGET:$BUILD_VERSION $TARGET:$BUILD_VERSION-alpine-arm64v8 --os=linux --arch=arm64 --variant=v8
-
-  # Manifest Push BUILD_VERSION
-  docker manifest push $TARGET:$BUILD_VERSION
-}
-
-docker_manifest_list_latest() {
-  # Manifest Create latest
-  echo "DOCKER MANIFEST: Create and Push docker manifest list - $TARGET:latest."
-  docker manifest create $TARGET:latest \
-      $TARGET:$BUILD_VERSION-alpine-amd64 \
-      $TARGET:$BUILD_VERSION-alpine-arm32v7 \
-      $TARGET:$BUILD_VERSION-alpine-arm64v8
-
-  # Manifest Annotate BUILD_VERSION
-  docker manifest annotate $TARGET:latest $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
-  docker manifest annotate $TARGET:latest $TARGET:$BUILD_VERSION-alpine-arm64v8 --os=linux --arch=arm64 --variant=v8
-
-  # Manifest Push BUILD_VERSION
-  docker manifest push $TARGET:latest
-}
-
-docker_manifest_list_beta() {
-  # Manifest Create beta
-  echo "DOCKER MANIFEST: Create and Push docker manifest list - $TARGET:beta."
-  docker manifest create $TARGET:beta \
-      $TARGET:$BUILD_VERSION-alpine-amd64 \
-      $TARGET:$BUILD_VERSION-alpine-arm32v7 \
-      $TARGET:$BUILD_VERSION-alpine-arm64v8
-
-  # Manifest Annotate BUILD_VERSION
-  docker manifest annotate $TARGET:beta $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
-  docker manifest annotate $TARGET:beta $TARGET:$BUILD_VERSION-alpine-arm64v8 --os=linux --arch=arm64 --variant=v8
-
-  # Manifest Push BUILD_VERSION
-  docker manifest push $TARGET:beta
-}
-
-docker_manifest_list_version_os_arch() {
-  # Manifest Create alpine-amd64
-  echo "DOCKER MANIFEST: Create and Push docker manifest list - $TARGET:$BUILD_VERSION-alpine-amd64."
-  docker manifest create $TARGET:$BUILD_VERSION-alpine-amd64 \
-      $TARGET:$BUILD_VERSION-alpine-amd64
-
-  # Manifest Push alpine-amd64
-  docker manifest push $TARGET:$BUILD_VERSION-alpine-amd64
-
-  # Manifest Create alpine-arm32v7
-  echo "DOCKER MANIFEST: Create and Push docker manifest list - $TARGET:$BUILD_VERSION-alpine-arm32v7."
-  docker manifest create $TARGET:$BUILD_VERSION-alpine-arm32v7 \
-      $TARGET:$BUILD_VERSION-alpine-arm32v7
-
-  # Manifest Annotate alpine-arm32v7
-  docker manifest annotate $TARGET:$BUILD_VERSION-alpine-arm32v7 $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
-
-  # Manifest Push alpine-arm32v7
-  docker manifest push $TARGET:$BUILD_VERSION-alpine-arm32v7
-
-  # Manifest Create alpine-arm64v8
-  echo "DOCKER MANIFEST: Create and Push docker manifest list - $TARGET:$BUILD_VERSION-alpine-arm64v8."
-  docker manifest create $TARGET:$BUILD_VERSION-alpine-arm64v8 \
-      $TARGET:$BUILD_VERSION-alpine-arm64v8
-
-  # Manifest Annotate alpine-arm64v8
-  docker manifest annotate $TARGET:$BUILD_VERSION-alpine-arm64v8 $TARGET:$BUILD_VERSION-alpine-arm64v8 --os=linux --arch=arm64 --variant=v8
-
-  # Manifest Push alpine-amd64
-  docker manifest push $TARGET:$BUILD_VERSION-alpine-arm64v8
+    echo "DOCKER MANIFEST: Create and push ${tags[*]}."
+    # Platform and variant are read from each pushed image
+    docker buildx imagetools create "${tags[@]}" \
+        "$TARGET:$BUILD_VERSION-alpine-amd64" \
+        "$TARGET:$BUILD_VERSION-alpine-arm32v7" \
+        "$TARGET:$BUILD_VERSION-alpine-arm64v8"
 }
 
 docker_build_platform() {
     local platform="$1"
-    local base_image="$2"
-    local build_arch="$3"
-    local tag="$4"
+    local tag="$2"
 
     ensure_buildx
 
@@ -247,8 +163,6 @@ docker_build_platform() {
         --build-arg BUILD_REF="${BUILD_REF}" \
         --build-arg BUILD_DATE="$(date +"%Y-%m-%dT%H:%M:%SZ")" \
         --build-arg BUILD_VERSION="${BUILD_VERSION}" \
-        --build-arg BUILD_FROM="${base_image}" \
-        --build-arg BUILD_ARCH="${build_arch}" \
         --file ./.docker/Dockerfile.alpine-tmpl \
         --tag "${tag}" .
 }
