@@ -16,6 +16,7 @@ import deviceListPreferences from "./device_list_preferences";
 import batchActions from "./device_batch_actions";
 import { getSortableIpCellValue } from "./ip_sort";
 import statusHelpers from "./status_helpers";
+import statusRefresh from "./status_refresh";
 import toggleConfirmation from "./toggle_confirmation";
 
 const {
@@ -24,6 +25,7 @@ const {
   getSortableVersionValue,
   getWifiDisplayInfo,
 } = statusHelpers;
+const { startStatusRefresh } = statusRefresh;
 const {
   confirmAction,
   createTouchConfirmController,
@@ -109,7 +111,7 @@ onI18nReady(function () {
   $(".table-responsive").attachDragger();
   if (refreshtime) {
     console.log("[Global][Refreshtime]" + refreshtime + "ms");
-    setInterval(function () {
+    startStatusRefresh(function () {
       console.log("[Global][Refreshtime] updateStatus now");
       updateStatus();
     }, refreshtime);

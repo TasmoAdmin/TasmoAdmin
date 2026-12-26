@@ -9,9 +9,11 @@ import {
   getRefreshTime,
   onI18nReady,
 } from "./app";
+import statusRefresh from "./status_refresh";
 import toggleConfirmation from "./toggle_confirmation";
 
 var longPressTimer;
+const { startStatusRefresh } = statusRefresh;
 const {
   confirmAction,
   createTouchConfirmController,
@@ -27,9 +29,7 @@ onI18nReady(function () {
 
   if (refreshtime) {
     console.log("[Global][Refreshtime]" + refreshtime + "ms");
-    setInterval(function () {
-      updateStatus();
-    }, refreshtime);
+    startStatusRefresh(updateStatus, refreshtime);
   } else {
     console.log("[Global][Refreshtime]Dont refresh");
   }
