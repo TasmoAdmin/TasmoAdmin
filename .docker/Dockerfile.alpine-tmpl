@@ -1,4 +1,4 @@
-ARG BUILD_FROM=alpine:3.24
+ARG BUILD_FROM=alpine:3.25
 
 
 # Container versions
