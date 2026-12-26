@@ -1110,6 +1110,10 @@ function updateRow(row, data, device_status) {
   $(row).removeClass("restarting");
 
   //MORE
+  $(row)
+    .find(".devicename span")
+    .text(data?.Status?.DeviceName ?? "?");
+
   if (!$(row).find(".hostname span").hasClass("dont-update")) {
     $(row)
       .find(".hostname span")

@@ -39,6 +39,7 @@ $loadingIndicator = "<span class='loader' role='status' aria-label='{$loadingTex
         <th data-column-id='id' data-column-label='<?php echo __('TABLE_HEAD_ID', 'DEVICES'); ?>' data-column-toggle='true' data-tablesaw-sortable-col data-tablesaw-sortable-numeric><?php echo __('TABLE_HEAD_ID', 'DEVICES'); ?></th>
         <th data-column-id='position' data-column-label='<?php echo __('TABLE_HEAD_POSITION', 'DEVICES'); ?>' data-column-toggle='true' data-tablesaw-sortable-col data-tablesaw-sortable-numeric><?php echo __('TABLE_HEAD_POSITION', 'DEVICES'); ?></th>
         <th data-column-id='name' data-column-label='<?php echo __('TABLE_HEAD_NAME', 'DEVICES'); ?>' data-column-toggle='true' data-tablesaw-sortable-col><?php echo __('TABLE_HEAD_NAME', 'DEVICES'); ?></th>
+        <th data-column-id='devicename' data-column-label='<?php echo HtmlAttributeHelper::escape(__('TABLE_HEAD_DEVICE_NAME', 'DEVICES')); ?>' data-column-toggle='true' data-tablesaw-sortable-col class='more'><?php echo __('TABLE_HEAD_DEVICE_NAME', 'DEVICES'); ?></th>
         <th data-column-id='ip' data-column-label='<?php echo __('TABLE_HEAD_IP', 'DEVICES'); ?>' data-column-toggle='true' data-tablesaw-sortable-col data-tablesaw-sortable-numeric><?php echo __('TABLE_HEAD_IP', 'DEVICES'); ?></th>
         <th data-column-id='status'><?php echo __('TABLE_HEAD_STATE', 'DEVICES'); ?></th>
         <th data-column-id='rssi' data-column-label='<?php echo __('TABLE_HEAD_WIFI', 'DEVICES'); ?>' data-column-toggle='true' data-tablesaw-sortable-col data-tablesaw-sortable-numeric><?php echo __('TABLE_HEAD_WIFI', 'DEVICES'); ?></th>
@@ -132,6 +133,11 @@ if (isset($devices) && !empty($devices)) {
                             '&nbsp;',
                             HtmlAttributeHelper::escape($devicename)
                         ); ?></a>
+                    </td>
+                    <td class='more devicename' data-column-id='devicename'>
+														<span>
+															<?php echo $loadingIndicator; ?>
+														</span>
                     </td>
                     <td data-column-id='ip'>
                         <span class="tablesaw-sort-value"><?php echo sprintf('%u', ip2long($device_group->ip)); ?></span>

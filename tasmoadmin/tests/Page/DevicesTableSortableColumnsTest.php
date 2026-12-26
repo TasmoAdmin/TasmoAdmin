@@ -47,6 +47,7 @@ class DevicesTableSortableColumnsTest extends TestCase
             ['id'],
             ['position'],
             ['name'],
+            ['devicename'],
             ['ip'],
             ['version'],
             ['runtime'],
