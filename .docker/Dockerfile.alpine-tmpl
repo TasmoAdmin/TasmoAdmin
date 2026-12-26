@@ -3,7 +3,7 @@ ARG BUILD_FROM=amd64/alpine:3.25
 
 # Container versions
 ARG COMPOSER_VERSION=2.11.4
-ARG NODE_VERSION=26.14.0-slim
+ARG NODE_VERSION=26.15.1-slim
 
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION} AS node-builder
 
