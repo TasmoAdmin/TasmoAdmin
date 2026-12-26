@@ -15,6 +15,7 @@ Changelog information was migrated to GitHub releases. Check the [releases](http
 * Encrypt device passwords at rest in `devices.csv`, migrate legacy plaintext values in place, and harden related repository edge cases
 * Improve self-update failure handling for invalid archives, missing release roots, and copy failures
 * Refine the device list and startpage with batch restart, backup, delete, and command actions plus per-device hide-from-startpage and toggle-confirm controls
+* Add an optional "Device Name" column to the device list, showing each device's Tasmota `DeviceName`
 * Refresh device-table theming, loading states, responsive header actions, and public-page i18n/bootstrap initialization
 * Show git fallback version and branch details in the footer when release metadata is unavailable
 * Add repo-managed pre-commit hooks, update the repo Node.js runtime to `v24`, and migrate Docker CI jobs to managed QEMU/Buildx actions
