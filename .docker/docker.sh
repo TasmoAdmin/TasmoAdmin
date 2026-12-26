@@ -164,7 +164,7 @@ docker_manifest_list_version() {
       $TARGET:$BUILD_VERSION-alpine-arm64v8
 
   # Manifest Annotate BUILD_VERSION
-  docker manifest annotate $TARGET:$BUILD_VERSION $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v6
+  docker manifest annotate $TARGET:$BUILD_VERSION $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
   docker manifest annotate $TARGET:$BUILD_VERSION $TARGET:$BUILD_VERSION-alpine-arm64v8 --os=linux --arch=arm64 --variant=v8
 
   # Manifest Push BUILD_VERSION
@@ -180,7 +180,7 @@ docker_manifest_list_latest() {
       $TARGET:$BUILD_VERSION-alpine-arm64v8
 
   # Manifest Annotate BUILD_VERSION
-  docker manifest annotate $TARGET:latest $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v6
+  docker manifest annotate $TARGET:latest $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
   docker manifest annotate $TARGET:latest $TARGET:$BUILD_VERSION-alpine-arm64v8 --os=linux --arch=arm64 --variant=v8
 
   # Manifest Push BUILD_VERSION
@@ -196,7 +196,7 @@ docker_manifest_list_beta() {
       $TARGET:$BUILD_VERSION-alpine-arm64v8
 
   # Manifest Annotate BUILD_VERSION
-  docker manifest annotate $TARGET:beta $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v6
+  docker manifest annotate $TARGET:beta $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
   docker manifest annotate $TARGET:beta $TARGET:$BUILD_VERSION-alpine-arm64v8 --os=linux --arch=arm64 --variant=v8
 
   # Manifest Push BUILD_VERSION
@@ -218,7 +218,7 @@ docker_manifest_list_version_os_arch() {
       $TARGET:$BUILD_VERSION-alpine-arm32v7
 
   # Manifest Annotate alpine-arm32v7
-  docker manifest annotate $TARGET:$BUILD_VERSION-alpine-arm32v7 $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v6
+  docker manifest annotate $TARGET:$BUILD_VERSION-alpine-arm32v7 $TARGET:$BUILD_VERSION-alpine-arm32v7 --os=linux --arch=arm --variant=v7
 
   # Manifest Push alpine-arm32v7
   docker manifest push $TARGET:$BUILD_VERSION-alpine-arm32v7
