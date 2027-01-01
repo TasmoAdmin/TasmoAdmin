@@ -118,6 +118,22 @@ class RequestHelper
             && str_starts_with($path, '/tasmoadmin/tasmoadmin/');
     }
 
+    /** Token of a restore download. Devices fetch these without a session. */
+    public static function publicRestoreToken(Request $request): ?string
+    {
+        $query = $request->query->all();
+
+        if ('actions' !== trim($request->getPathInfo(), '/')
+            || !$request->isMethod('GET')
+            || ['downloadRestore'] !== array_keys($query)
+            || !is_string($query['downloadRestore'])
+        ) {
+            return null;
+        }
+
+        return $query['downloadRestore'];
+    }
+
     public static function isPublicI18nRequest(Request $request): bool
     {
         if ('actions' !== trim($request->getPathInfo(), '/')

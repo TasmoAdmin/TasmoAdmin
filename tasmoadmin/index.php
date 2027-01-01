@@ -6,6 +6,7 @@ use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Matcher\UrlMatcher;
 use Symfony\Component\Routing\RequestContext;
+use TasmoAdmin\Backup\BackupHelper;
 use TasmoAdmin\DeviceCredentialException;
 use TasmoAdmin\Helper\RequestHelper;
 use Whoops\Handler\PrettyPageHandler;
@@ -170,10 +171,14 @@ try {
     $context->fromRequest($request);
     $matcher = new UrlMatcher($routes, $context);
     $isPublicI18nRequest = RequestHelper::isPublicI18nRequest($request);
+    $restoreToken = RequestHelper::publicRestoreToken($request);
+    $isPendingRestoreDownload = null !== $restoreToken
+        && null !== $container->get(BackupHelper::class)->getRestoreFilePath($restoreToken);
     $matched = $matcher->match($request->getPathInfo());
     if (
         !$loggedin
         && !$isPublicI18nRequest
+        && !$isPendingRestoreDownload
         && !in_array($matched['_route'], $authByPassedPages)
     ) {
         if ('render_template' === $matched['_controller']) {

@@ -173,4 +173,24 @@ class RequestHelperTest extends TestCase
 
         self::assertFalse(RequestHelper::isPublicI18nRequest($request));
     }
+
+    public function testPublicRestoreTokenReturnsTokenForRestoreDownload(): void
+    {
+        $request = Request::create('/actions?downloadRestore=abc');
+
+        self::assertSame('abc', RequestHelper::publicRestoreToken($request));
+    }
+
+    public function testPublicRestoreTokenRejectsAnythingElse(): void
+    {
+        foreach ([
+            Request::create('/actions?downloadRestore=abc', 'POST'),
+            Request::create('/actions?downloadRestore=abc', 'HEAD'),
+            Request::create('/actions?downloadRestore=abc&downloadBackup=1'),
+            Request::create('/actions?downloadRestore[]=abc'),
+            Request::create('/devices?downloadRestore=abc'),
+        ] as $request) {
+            self::assertNull(RequestHelper::publicRestoreToken($request), $request->getMethod().' '.$request->getRequestUri());
+        }
+    }
 }
