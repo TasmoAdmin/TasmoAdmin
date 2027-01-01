@@ -6,6 +6,7 @@ namespace TasmoAdmin\Authentication;
 
 use TasmoAdmin\Config;
 use TasmoAdmin\Helper\EnvironmentHelper;
+use TasmoAdmin\Helper\RequestHelper;
 
 class AuthenticationManager
 {
@@ -36,6 +37,8 @@ class AuthenticationManager
     public function logIn(): void
     {
         session_regenerate_id(true);
+        // A token issued before sign-in must not stay valid afterwards.
+        unset($_SESSION[RequestHelper::CSRF_TOKEN_FIELD]);
         $_SESSION[self::SESSION_KEY] = '1';
     }
 

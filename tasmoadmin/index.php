@@ -188,7 +188,7 @@ try {
 
     if ($loggedin && RequestHelper::isLegacyMutationRequest($request, $matched['_route'], $matched['action'] ?? null)) {
         $response = new Response('Method Not Allowed', 405);
-    } elseif ($loggedin && $request->isMethod('POST') && 'login' !== $matched['_route'] && !RequestHelper::hasValidCsrfToken($request)) {
+    } elseif ($request->isMethod('POST') && !RequestHelper::hasValidCsrfToken($request)) {
         $response = new Response('Invalid CSRF token', 403);
     } else {
         unset($_POST[RequestHelper::CSRF_TOKEN_FIELD]);
