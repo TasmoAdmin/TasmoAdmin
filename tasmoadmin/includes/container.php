@@ -1,6 +1,7 @@
 <?php
 
 use Selective\Container\Container;
+use TasmoAdmin\Authentication\AuthenticationManager;
 use TasmoAdmin\Backup\BackupHelper;
 use TasmoAdmin\Config;
 use TasmoAdmin\DevicePasswordCipher;
@@ -19,6 +20,7 @@ use TasmoAdmin\Tasmota\ResponseParser;
 $container = new Container();
 
 $container->set(Config::class, new Config(_DATADIR_, _APPROOT_));
+$container->set(AuthenticationManager::class, new AuthenticationManager($container->get(Config::class)));
 $container->set(
     UrlHelper::class,
     new UrlHelper(
