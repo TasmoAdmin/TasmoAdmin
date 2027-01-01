@@ -157,6 +157,8 @@ function shouldReturnCredentialErrorJson(?array $matched, Request $request): boo
         || $request->request->has('doAjaxAll');
 }
 
+// Otherwise a POST can pose as a GET, passing the public-request checks and skipping CSRF.
+Request::setAllowedHttpMethodOverride([]);
 $request = Request::createFromGlobals();
 $matched = null;
 
