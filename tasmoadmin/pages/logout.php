@@ -1,7 +1,8 @@
 <?php
 
-session_unset();
-session_destroy();
+use TasmoAdmin\Authentication\AuthenticationManager;
+
+$container->get(AuthenticationManager::class)->logOut();
 if (isset($_COOKIE['MyConfig'])) {
     unset($_COOKIE['MyConfig']);
     setcookie('MyConfig', '', time() - 3600, '/'); // empty value and old timestamp

@@ -56,12 +56,11 @@ session_set_cookie_params(RequestHelper::sameSiteCookieParams(
 session_start();
 
 global $loggedin, $docker;
-$loggedin = false;
 $docker = false;
 
 use Selective\Container\Container;
+use TasmoAdmin\Authentication\AuthenticationManager;
 use TasmoAdmin\Config;
-use TasmoAdmin\Helper\EnvironmentHelper;
 use TasmoAdmin\Helper\JsonLanguageHelper;
 use Whoops\Handler\PrettyPageHandler;
 use Whoops\Run;
@@ -100,12 +99,7 @@ $langHelper = new JsonLanguageHelper(
 );
 $langHelper->dumpJson();
 
-if ((isset($_SESSION['login']) && '1' == $_SESSION['login'])
-    || '0' == $Config->read('login')
-    || EnvironmentHelper::isEnabled('NO_AUTH')
-) {
-    $loggedin = true;
-}
+$loggedin = $container->get(AuthenticationManager::class)->authenticate()->authenticated;
 
 function __(string $string, ?string $category = null, ?array $args = null)
 {

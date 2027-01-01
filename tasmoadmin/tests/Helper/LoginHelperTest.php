@@ -2,6 +2,7 @@
 
 namespace Tests\TasmoAdmin\Helper;
 
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use TasmoAdmin\Config;
 use TasmoAdmin\Helper\LoginHelper;
@@ -16,46 +17,45 @@ class LoginHelperTest extends TestCase
         $loginHelper->register('test-user', 'test-password');
     }
 
-    public function testLoginValid(): void
+    public function testAuthenticateValid(): void
     {
-        $configMock = $this->createMock(Config::class);
-        $loginHelper = new LoginHelper($configMock);
+        $loginHelper = new LoginHelper($this->configWithUser(password_hash('top-secret', PASSWORD_DEFAULT)));
 
-        $password = 'top-secret';
-        $storedPassword = password_hash($password, PASSWORD_DEFAULT);
-
-        self::assertTrue($loginHelper->login($password, $storedPassword));
+        self::assertTrue($loginHelper->authenticate('test-user', 'top-secret'));
     }
 
-    public function testLoginInvalid(): void
+    public function testAuthenticateRejectsWrongPasswordOrUsername(): void
     {
-        $configMock = $this->createMock(Config::class);
-        $loginHelper = new LoginHelper($configMock);
+        $loginHelper = new LoginHelper($this->configWithUser(password_hash('top-secret', PASSWORD_DEFAULT)));
 
-        $password = 'wrong-password';
-        $storedPassword = password_hash('top-secret', PASSWORD_DEFAULT);
-
-        self::assertFalse($loginHelper->login($password, $storedPassword));
+        self::assertFalse($loginHelper->authenticate('test-user', 'wrong-password'));
+        self::assertFalse($loginHelper->authenticate('other-user', 'top-secret'));
     }
 
-    public function testLoginUpgrade(): void
+    public function testAuthenticateUpgradesLegacyMd5(): void
     {
-        $configMock = $this->createMock(Config::class);
-        $loginHelper = new LoginHelper($configMock);
-        $password = 'top-secret';
-        $storedPassword = md5($password);
+        $configMock = $this->configWithUser(md5('top-secret'));
         $configMock->expects($this->once())->method('write');
-        self::assertTrue($loginHelper->login($password, $storedPassword));
+
+        $loginHelper = new LoginHelper($configMock);
+        self::assertTrue($loginHelper->authenticate('test-user', 'top-secret'));
     }
 
-    public function testLoginRejectsInvalidLegacyMd5WithoutUpgrading(): void
+    public function testAuthenticateRejectsInvalidLegacyMd5WithoutUpgrading(): void
     {
-        $configMock = $this->createMock(Config::class);
+        $configMock = $this->configWithUser(md5('top-secret'));
         $configMock->expects($this->never())->method('write');
 
         $loginHelper = new LoginHelper($configMock);
+        self::assertFalse($loginHelper->authenticate('test-user', 'wrong-password'));
+    }
 
-        self::assertFalse($loginHelper->login('wrong-password', md5('top-secret')));
+    public function testNeedsRegistrationUntilUsernameAndPasswordAreSet(): void
+    {
+        $loginHelper = new LoginHelper($this->configWithUser(''));
+        self::assertTrue($loginHelper->needsRegistration());
+        $loginHelper = new LoginHelper($this->configWithUser('hash'));
+        self::assertFalse($loginHelper->needsRegistration());
     }
 
     public function testRegisterStoresHashedPasswordInsteadOfPlaintext(): void
@@ -77,5 +77,16 @@ class LoginHelperTest extends TestCase
 
         $loginHelper = new LoginHelper($configMock);
         $loginHelper->register('test-user', 'test-password');
+    }
+
+    private function configWithUser(string $storedPassword): Config&MockObject
+    {
+        $configMock = $this->createMock(Config::class);
+        $configMock->method('read')->willReturnMap([
+            ['username', 'test-user'],
+            ['password', $storedPassword],
+        ]);
+
+        return $configMock;
     }
 }

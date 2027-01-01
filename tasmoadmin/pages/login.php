@@ -1,47 +1,40 @@
 <?php
 
+use TasmoAdmin\Authentication\AuthenticationManager;
 use TasmoAdmin\Helper\LoginHelper;
 
-$register = false;
 $msg = false;
-$user = $Config->read('username');
-$password = $Config->read('password');
 $title = __('LOGIN', 'PAGE_TITLES');
 $page = 'login';
+$auth = $container->get(AuthenticationManager::class);
 
-if (0 == $Config->read('login')) {
+if (!$auth->isLoginEnabled()) {
     header('Location: '._BASEURL_, true, 302);
 
     exit;
 }
 
 $loginHelper = new LoginHelper($Config);
+$register = $loginHelper->needsRegistration();
 
 if (!empty($_POST)) {
-    $home = $Config->read('homepage');
-    if (isset($_REQUEST['register']) && ('' === $user || '' === $password)) {
+    $verified = false;
+    if (isset($_REQUEST['register']) && $register) {
         $loginHelper->register($_REQUEST['username'], $_REQUEST['password']);
-        session_regenerate_id(true);
-        $_SESSION['login'] = '1';
-        header('Location: '._BASEURL_.$home, true, 302);
+        $verified = true;
+    } elseif (isset($_REQUEST['login'])) {
+        $verified = $loginHelper->authenticate($_REQUEST['username'], $_REQUEST['password']);
+        if (!$verified) {
+            $msg = __('LOGIN_INCORRECT', 'LOGIN');
+        }
+    }
+
+    if ($verified) {
+        $auth->logIn();
+        header('Location: '._BASEURL_.$Config->read('homepage'), true, 302);
 
         exit;
     }
-    if (isset($_REQUEST['login'])) {
-        if ($user === $_REQUEST['username'] && $loginHelper->login($_REQUEST['password'], $password)) {
-            session_regenerate_id(true);
-            $_SESSION['login'] = '1';
-            header('Location: '._BASEURL_.$home, true, 302);
-
-            exit;
-        }
-
-        $msg = __('LOGIN_INCORRECT', 'LOGIN');
-    }
-}
-
-if (empty($user) || empty($password)) {
-    $register = true;
 }
 
 ?>
