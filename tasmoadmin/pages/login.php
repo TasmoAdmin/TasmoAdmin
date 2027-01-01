@@ -21,7 +21,7 @@ $loginHelper = new LoginHelper($Config);
 $register = $loginHelper->needsRegistration();
 
 if (!empty($_POST)) {
-    $outcome = (new LoginFormHandler($loginHelper, $auth))->handle($_POST);
+    $outcome = new LoginFormHandler($loginHelper, $auth)->handle($_POST);
 
     if (LoginOutcome::Success === $outcome) {
         header('Location: '._BASEURL_.$Config->read('homepage'), true, 302);
