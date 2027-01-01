@@ -2,6 +2,7 @@
 
 use TasmoAdmin\Authentication\AuthenticationManager;
 use TasmoAdmin\Helper\LoginHelper;
+use TasmoAdmin\Helper\RequestHelper;
 
 $msg = false;
 $title = __('LOGIN', 'PAGE_TITLES');
@@ -18,22 +19,26 @@ $loginHelper = new LoginHelper($Config);
 $register = $loginHelper->needsRegistration();
 
 if (!empty($_POST)) {
-    $verified = false;
-    if (isset($_REQUEST['register']) && $register) {
-        $loginHelper->register($_REQUEST['username'], $_REQUEST['password']);
-        $verified = true;
-    } elseif (isset($_REQUEST['login'])) {
-        $verified = $loginHelper->authenticate($_REQUEST['username'], $_REQUEST['password']);
-        if (!$verified) {
-            $msg = __('LOGIN_INCORRECT', 'LOGIN');
+    if (!RequestHelper::hasValidCsrfToken($request)) {
+        $msg = __('INVALID_CSRF_TOKEN', 'LOGIN');
+    } else {
+        $verified = false;
+        if (isset($_REQUEST['register']) && $register) {
+            $loginHelper->register($_REQUEST['username'], $_REQUEST['password']);
+            $verified = true;
+        } elseif (isset($_REQUEST['login'])) {
+            $verified = $loginHelper->authenticate($_REQUEST['username'], $_REQUEST['password']);
+            if (!$verified) {
+                $msg = __('LOGIN_INCORRECT', 'LOGIN');
+            }
         }
-    }
 
-    if ($verified) {
-        $auth->logIn();
-        header('Location: '._BASEURL_.$Config->read('homepage'), true, 302);
+        if ($verified) {
+            $auth->logIn();
+            header('Location: '._BASEURL_.$Config->read('homepage'), true, 302);
 
-        exit;
+            exit;
+        }
     }
 }
 
@@ -61,6 +66,7 @@ if (!empty($_POST)) {
 						<div class="card rounded-0 bg-dark text-white">
 							<div class="card-body">
 								<form class="form" name='loginform' method='POST'>
+									<?php echo RequestHelper::csrfTokenField(); ?>
 									<div class="form-group col mb-3">
 										<label for="username" class="form-label"><?php echo __('LOGIN_USERNAME_PLACEHOLDER', 'LOGIN'); ?></label>
 										<input type="text"

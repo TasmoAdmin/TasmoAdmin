@@ -200,6 +200,7 @@ try {
             'container' => $container,
             'lang' => $lang,
             'page' => $matched['_route'],
+            'request' => $request,
         ]);
         $response = call_user_func($request->attributes->get('_controller'), $request);
     }
