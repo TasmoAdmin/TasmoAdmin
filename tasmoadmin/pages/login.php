@@ -20,7 +20,7 @@ $register = $loginHelper->needsRegistration();
 
 if (!empty($_POST)) {
     if (!RequestHelper::hasValidCsrfToken($request)) {
-        $msg = __('INVALID_CSRF_TOKEN', 'LOGIN');
+        $msg = 'Invalid CSRF token';
     } else {
         $verified = false;
         if (isset($_REQUEST['register']) && $register) {
