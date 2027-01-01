@@ -1,6 +1,7 @@
 <?php
 
 use TasmoAdmin\Authentication\AuthenticationManager;
+use TasmoAdmin\Helper\LoginFormHandler;
 use TasmoAdmin\Helper\LoginHelper;
 
 $msg = false;
@@ -10,32 +11,20 @@ $auth = $container->get(AuthenticationManager::class);
 
 if (!$auth->isLoginEnabled()) {
     header('Location: '._BASEURL_, true, 302);
-
     exit;
 }
 
-$loginHelper = new LoginHelper($Config);
-$register = $loginHelper->needsRegistration();
+$register = (new LoginHelper($Config))->needsRegistration();
+$handler = new LoginFormHandler($Config, new LoginHelper($Config), $auth);
+$result = $handler->handle($request, $register);
 
-if (!empty($_POST)) {
-    $verified = false;
-    if (isset($_REQUEST['register']) && $register) {
-        $loginHelper->register($_REQUEST['username'], $_REQUEST['password']);
-        $verified = true;
-    } elseif (isset($_REQUEST['login'])) {
-        $verified = $loginHelper->authenticate($_REQUEST['username'], $_REQUEST['password']);
-        if (!$verified) {
-            $msg = __('LOGIN_INCORRECT', 'LOGIN');
-        }
-    }
-
-    if ($verified) {
-        $auth->logIn();
-        header('Location: '._BASEURL_.$Config->read('homepage'), true, 302);
-
-        exit;
-    }
+if ($result->success && $result->shouldRedirect) {
+    $auth->logIn();
+    header('Location: '._BASEURL_.$Config->read('homepage'), true, 302);
+    exit;
 }
+
+$msg = $result->errorMessage;
 
 ?>
 
