@@ -18,6 +18,12 @@ class LoginHelper
         return '' === $this->config->read('username') || '' === $this->config->read('password');
     }
 
+    /** Check if username contains only safe characters (alphanumeric, dash, underscore). */
+    public function isValidUsername(string $username): bool
+    {
+        return (bool) preg_match('/^[a-zA-Z0-9_-]+$/', $username);
+    }
+
     public function authenticate(string $username, string $password): bool
     {
         return $this->config->read('username') === $username
