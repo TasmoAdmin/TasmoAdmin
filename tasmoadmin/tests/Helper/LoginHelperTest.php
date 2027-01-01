@@ -58,6 +58,19 @@ class LoginHelperTest extends TestCase
         self::assertFalse($loginHelper->needsRegistration());
     }
 
+    public function testIsValidUsername(): void
+    {
+        $configMock = $this->createMock(Config::class);
+        $loginHelper = new LoginHelper($configMock);
+
+        self::assertTrue($loginHelper->isValidUsername('user123'));
+        self::assertTrue($loginHelper->isValidUsername('test_user'));
+        self::assertTrue($loginHelper->isValidUsername('test-user'));
+        self::assertFalse($loginHelper->isValidUsername('test user'));
+        self::assertFalse($loginHelper->isValidUsername('test&user'));
+        self::assertFalse($loginHelper->isValidUsername('test<user>'));
+    }
+
     public function testRegisterStoresHashedPasswordInsteadOfPlaintext(): void
     {
         $configMock = $this->createMock(Config::class);

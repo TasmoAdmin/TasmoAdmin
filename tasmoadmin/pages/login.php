@@ -20,8 +20,12 @@ $register = $loginHelper->needsRegistration();
 if (!empty($_POST)) {
     $verified = false;
     if (isset($_REQUEST['register']) && $register) {
-        $loginHelper->register($_REQUEST['username'], $_REQUEST['password']);
-        $verified = true;
+        if (!$loginHelper->isValidUsername($_REQUEST['username'])) {
+            $msg = __('LOGIN_USERNAME_INVALID_CHARS', 'LOGIN');
+        } else {
+            $loginHelper->register($_REQUEST['username'], $_REQUEST['password']);
+            $verified = true;
+        }
     } elseif (isset($_REQUEST['login'])) {
         $verified = $loginHelper->authenticate($_REQUEST['username'], $_REQUEST['password']);
         if (!$verified) {
