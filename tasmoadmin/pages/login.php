@@ -4,6 +4,7 @@ use TasmoAdmin\Authentication\AuthenticationManager;
 use TasmoAdmin\Authentication\LoginFormHandler;
 use TasmoAdmin\Authentication\LoginOutcome;
 use TasmoAdmin\Helper\LoginHelper;
+use TasmoAdmin\Helper\RequestHelper;
 
 $msg = false;
 $title = __('LOGIN', 'PAGE_TITLES');
@@ -56,6 +57,7 @@ if (!empty($_POST)) {
 						<div class="card rounded-0 bg-dark text-white">
 							<div class="card-body">
 								<form class="form" name='loginform' method='POST'>
+									<?php echo RequestHelper::csrfTokenField(); ?>
 									<div class="form-group col mb-3">
 										<label for="username" class="form-label"><?php echo __('LOGIN_USERNAME_PLACEHOLDER', 'LOGIN'); ?></label>
 										<input type="text"
